@@ -51,4 +51,4 @@ and run `./gradlew test` and `cd desktop && npm test` before opening a PR.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Third-party dependencies (Gradle and npm packages) keep their own licenses.
