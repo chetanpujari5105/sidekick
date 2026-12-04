@@ -1,0 +1,396 @@
+/*
+ * The detached mirror window. Handoff §3, and nothing else.
+ *
+ * Its own sheet rather than a section of styles.css: styles.css is the main window's component
+ * layer, ~1200 lines of panes this window does not have, and loading it here would ship a sidebar's
+ * worth of rules to a page that is a title bar and a canvas. Tokens are shared — this window is a
+ * second view of one design system, not a place with colours of its own — so tokens.css is loaded
+ * by both and this file adds only what §3 draws.
+ *
+ * Every value below is the handoff's. Where one is repeated from `shared/floatGeometry.ts` it is
+ * marked, because the two have to agree: the window's height is `width * ratio + TITLE +
+ * BOTTOM_BAR`, and a title bar that is not 34 tall — or a control bar that is not 40 — makes the
+ * phone screen the wrong shape.
+ */
+
+* {
+  box-sizing: border-box;
+}
+
+.float-body {
+  margin: 0;
+  /* The window is frameless, so the page *is* the window. A background here would sit outside the
+     14px radius and square off the corners macOS is rounding for us. */
+  background: transparent;
+  color: var(--text-primary);
+  font: var(--text-body-size);
+  font-family: var(--font-ui);
+  overflow: hidden;
+  /* Nothing in this window is a document. Selecting the device name by dragging the title bar is
+     never what someone meant, and a text caret over a phone screen reads as a broken control. */
+  user-select: none;
+  cursor: default;
+}
+
+.float-frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--float-canvas);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-float);
+  transition: border-color var(--dur-hover) var(--ease), box-shadow var(--dur-hover) var(--ease);
+}
+
+/*
+ * Focused. The handoff is explicit that this is restrained — "no bloom" — because a window that
+ * lights up whenever you click it competes with the picture it exists to show.
+ */
+.float-frame.focused {
+  border-color: rgba(var(--tint-violet-rgb), 0.34);
+  box-shadow: var(--shadow-float-hover);
+}
+
+/* ---- Title bar ---------------------------------------------------------------------------- */
+
+/*
+ * 34px is TITLE in shared/floatGeometry.ts. Changing one without the other silently breaks the
+ * 9:19.5 lock, because the window's height is computed from this number in the main process and
+ * the remaining space is what the phone screen gets.
+ */
+.float-title {
+  flex: none;
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 var(--space-4);
+  background: var(--surface-titlebar);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.lights {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.light {
+  width: 11px;
+  height: 11px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  opacity: 0.9;
+  transition: opacity var(--dur-hover) var(--ease);
+}
+.light:hover { opacity: 1; }
+.close { background: var(--traffic-close); }
+.min { background: var(--traffic-min); }
+.zoom { background: var(--traffic-zoom); }
+
+/*
+ * Centred on the *window*, not between the lights and the pin. Absolute rather than a flex spacer
+ * because the two flanking controls are different widths, and a centred label that drifts by a few
+ * pixels depending on its neighbours reads as a layout bug.
+ */
+.float-device {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 60%;
+  font: var(--text-meta-size);
+  font-family: var(--font-mono);
+  color: var(--text-body);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.live-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--live);
+}
+/* Disconnected is a state, not a failure: the dot goes quiet rather than red. Red in a connection
+   product is reserved for destructive and failed — see tokens.css. */
+.float-frame.offline .live-dot { background: var(--text-meta); }
+
+.pin {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-meta);
+  cursor: pointer;
+  transition: color var(--dur-hover) var(--ease), background var(--dur-hover) var(--ease);
+}
+.pin:hover { background: var(--control); }
+/* Violet when always-on-top is on, meta when off — the handoff's two states for this control. */
+.pin[aria-pressed='true'] { color: var(--accent-text); }
+
+.pin-glyph {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px 2px 50% 50%;
+}
+
+/* ---- The phone screen --------------------------------------------------------------------- */
+
+/*
+ * The picture. A direct child of the column again as of defect 118 — it was inside a
+ * `.float-stage-row` flex row while the controls were a right-edge rail, and that row is gone
+ * because there is nothing beside the picture any more.
+ */
+.float-screen {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: var(--canvas);
+}
+
+.float-screen canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* `contain` rather than `cover`: the window is ratio-locked to the phone, so these should agree
+     exactly — and on the frame where they do not, letterboxing is honest and cropping is not. */
+  object-fit: contain;
+}
+
+/*
+ * "There is no picture, here is why." Any painted frame takes it down. This is the overlay half of
+ * the split defect 23 established; the toast below is where anything that happens *while* frames
+ * are flowing goes, because this would be wiped inside one frame at 60fps.
+ */
+.float-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-7);
+  background: var(--media-scrim);
+  text-align: center;
+  transition: opacity var(--dur-hover) var(--ease);
+}
+.float-overlay[hidden] { display: none; }
+
+.float-reason {
+  margin: 0;
+  max-width: 300px;
+  font: var(--text-body-size);
+  /* On --media-scrim, which does not invert — so neither does this. Same as the main window's
+     mirror overlay, and found the same way: by measuring the rendered pair rather than the token. */
+  color: var(--text-on-media);
+}
+
+/* ---- The control bar ------------------------------------------------------------------------ */
+
+/*
+ * The bottom bar. **40px, and that 40 is BOTTOM_BAR in shared/floatGeometry.ts** — the same kind of
+ * agreement the 34px title bar has with TITLE, and now on the same axis: the picture's height is
+ * `window - TITLE - BOTTOM_BAR`, so a bar that is not BOTTOM_BAR tall makes the picture the wrong
+ * shape and no amount of CSS here fixes it.
+ *
+ * Always visible. What was here before defect 115 was a pill at `bottom: 36px` with `opacity: 0`
+ * until the window was hovered, sitting over the picture and on Android's own gesture bar. Defect
+ * 118 then turned the fix through ninety degrees: a right-edge vertical rail became this, which is
+ * the shape the phone's own navigation bar has — buttons in a row, under the screen.
+ */
+.float-bar {
+  flex: none;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  background: var(--surface-titlebar);
+  border-top: 1px solid var(--hairline);
+}
+
+.bar-button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  flex: none;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-on-control);
+  cursor: pointer;
+  transition: background var(--dur-hover) var(--ease), color var(--dur-hover) var(--ease);
+}
+.bar-button:hover { background: var(--control); color: var(--text-primary); }
+.bar-button:disabled { opacity: 0.4; cursor: default; }
+.bar-button:disabled:hover { background: none; color: var(--text-on-control); }
+
+/*
+ * The two controls that act on this Mac rather than on the phone, pushed right of a hairline.
+ * Grouping by what a control acts on is the cheapest way to stop someone pressing "show the other
+ * window" while reaching for Recents — the same separation the vertical rail had, rotated.
+ */
+.bar-button.bar-mac {
+  position: relative;
+}
+/*
+ * `.bar-group-start`, set from the table in floatRail.ts. It was
+ * `.bar-button.bar-mac:first-of-type::before`, which matched **nothing** — `:first-of-type` is about
+ * the element type, so it meant the first `button`, which is Back, and Back carries no `bar-mac`.
+ * The rule parsed, the sheet tests passed, and no hairline was ever drawn. Measured, not noticed.
+ */
+.bar-button.bar-group-start {
+  margin-left: var(--space-3);
+}
+.bar-button.bar-group-start::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--space-3) / -2 - 1px);
+  top: 4px;
+  bottom: 4px;
+  width: 1px;
+  background: var(--hairline);
+}
+
+/* ---- The tooltip ---------------------------------------------------------------------------- */
+
+/*
+ * A bar 40px tall cannot contain a tooltip, and below the bar is outside the window, so the only
+ * direction left is up — over the bottom edge of the picture. That is stated rather than glossed:
+ * the measurement is in docs/testing.md, and `pointer-events: none` is what makes it harmless. It
+ * cannot block the control it describes and it cannot swallow a tap meant for the phone, which is
+ * precisely the silent dead zone the old hover pill created.
+ *
+ * Positioned from JS against the button's own rect rather than from a CSS anchor, because the
+ * buttons are generated and their number is not fixed.
+ */
+.float-tip {
+  position: fixed;
+  z-index: 10;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--hairline);
+  background: var(--elev-1);
+  backdrop-filter: blur(30px) saturate(140%);
+  color: var(--text-primary);
+  font: var(--text-meta-size);
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: var(--shadow-panel);
+}
+.float-tip[hidden] { display: none; }
+
+/* ---- Resize handle ------------------------------------------------------------------------ */
+
+/*
+ * The only path to a width. Native resizing is off on this window (`resizable: false` in
+ * main/float.ts) precisely so this is true: a native resize would set a height directly, and a
+ * height that did not come from the width is the one way out of the 9:19.5 lock.
+ */
+.float-resize {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: 20px;
+  height: 20px;
+  cursor: nwse-resize;
+  opacity: 0;
+  transition: opacity var(--dur-hover) var(--ease);
+}
+.float-body:hover .float-resize { opacity: 1; }
+
+.float-resize::after {
+  content: "";
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 9px;
+  height: 9px;
+  border-right: 1.5px solid var(--text-meta);
+  border-bottom: 1.5px solid var(--text-meta);
+}
+
+/* ---- Toast -------------------------------------------------------------------------------- */
+
+/*
+ * Where a refusal that happens *while frames are flowing* goes, and where "Screenshot saved to…"
+ * goes. Deliberately not the overlay: see the note on .float-overlay.
+ */
+.float-toast {
+  position: fixed;
+  left: 50%;
+  /* Clear of the control bar, which is 40px of real estate at the foot of the window as of defect
+     118 — so a toast sitting at 44px would half-cover it. 56px clears the bar and the phone's own
+     gesture area above it. */
+  bottom: 56px;
+  transform: translateX(-50%) translateY(6px);
+  max-width: 86%;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--hairline);
+  background: var(--elev-1);
+  backdrop-filter: blur(30px) saturate(140%);
+  color: var(--text-on-control);
+  font: var(--text-meta-size);
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-pill) var(--ease-float), transform var(--dur-pill) var(--ease-float);
+}
+.float-toast.shown {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ---- Drag ---------------------------------------------------------------------------------- */
+
+/*
+ * The handoff's "transition dropped mid-gesture so it tracks the cursor exactly". Without this the
+ * window lags the pointer by the transition duration, which reads as the app being slow rather than
+ * as a deliberate ease. `scale(1.008)` is the lift it asks for while held.
+ */
+.float-frame.dragging {
+  transition: none;
+  transform: scale(1.008);
+  box-shadow: var(--shadow-float-window);
+}
+
+/* ---- Accessibility ------------------------------------------------------------------------- */
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/*
+ * Not optional polish. The handoff states this as a hard requirement beside :focus-visible, and a
+ * window that grows out of a preview and lifts under a drag is exactly the motion someone with
+ * vestibular sensitivity turns this on to stop.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .float-frame.dragging { transform: none; }
+}

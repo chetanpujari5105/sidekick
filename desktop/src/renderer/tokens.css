@@ -1,0 +1,946 @@
+/*
+ * The design system, as tokens. Nothing here draws anything.
+ *
+ * Source: `Mac app UI mockups (1)/design_handoff_connectsuite/README.md`, the written handoff, and
+ * `ConnectSuite.dc.html`, the prototype it documents. Where a screenshot disagrees with those two,
+ * they win — the `9.09.05 PM` capture draws a gradient CTA that the handoff forbids in writing, and
+ * the `4.23 PM` / `4.24 PM` captures are the superseded green iteration.
+ *
+ * Two things this file is NOT:
+ *
+ *  - It is not `_ds/modernist-…/styles.css`, which rode along in the same export and is a different
+ *    design system for a different product — light #f3f2f2 ground, red #ec3013 accent, radius 0,
+ *    "do not round a corner anywhere". Its red-as-accent is the exact thing our handoff forbids by
+ *    name. Take nothing from it.
+ *  - It is not a place to draw. Every value here is read by shell.css or styles.css and by nothing
+ *    else, and neither of those sheets defines a colour of its own. That rule is new: styles.css
+ *    used to carry its own `:root` block, loaded second, and silently won every name the two
+ *    shared — including `--accent`, which meant this file's violet was never once drawn.
+ *
+ * Loaded first, before shell.css and styles.css. If you add a fourth stylesheet, add it to
+ * `scripts/copy-assets.mjs` too — that script copies a hard-coded array, and a missing entry
+ * builds clean, typechecks clean, and ships an unstyled app.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* ---- Colour -------------------------------------------------------------------------------
+   * Red is reserved. `--destructive` means destructive or failed, and nothing else: never an
+   * accent, never a selected state, never brand. In a connection product red reads as "the link is
+   * down", which is why the handoff says so and why it is repeated here where someone reaching for
+   * a colour will actually see it.
+   */
+  /*
+   * **Sidekick Foundations, Figma `28:543` — 2026-09-19.** Every value below that the Figma file
+   * specifies is marked `FIGMA`; where the file's screen frames disagree with its component library,
+   * the component library wins (owner's decision 1). Token *names* are the build's existing ones,
+   * re-valued, so every pane re-skins without a selector changing; the Figma role names are added
+   * as aliases further down for the components rebuilt against them.
+   */
+  --canvas: #0a0a0a;                         /* FIGMA ground */
+
+  /* Elevation is hairline + shadow + inner highlight, never a heavier fill. */
+  --elev-1: rgba(15, 15, 15, 0.82);          /* FIGMA chrome #0F0F0F, translucent: blur(30) sat(1.4) */
+  --elev-2: #161616;                         /* FIGMA card — opaque; content never blurs */
+  --elev-3: #1c1c1c;                         /* FIGMA card raised — nested / selected */
+  --control: #1a1a1a;                        /* FIGMA control — buttons, inputs, tiles */
+
+  /*
+   * The recessed surface — a *well*, below elevation 2 rather than above it.
+   *
+   * Missing from the token set until it was measured. The prototype uses `#111219` for containers
+   * that things sit **inside**: the notification list, the Settings rail, the Settings right-hand
+   * cards, the Advanced diagnostics block. It is not in the handoff's written colour table, which
+   * lists four elevations and stops — but it is drawn on four surfaces across three screens, so it
+   * is part of the system whether or not the table says so.
+   *
+   * This build already used the value, hardcoded, in `.diagnostics` and `.log-tail`. Naming it is
+   * what stops the fifth use inventing `#111218`.
+   */
+  --well: #111111;                           /* DERIVED — recessed, between ground and card */
+
+  /*
+   * The panel *material* — elevation 2 made genuinely translucent, with blur, so a card over the
+   * drifting ground reads as a surface the ground is behind (NSVisualEffectView), rather than as a
+   * grey that differs from the canvas by three per cent. `--elev-2` at .82 with no blur composited
+   * over #07070a had nothing behind it to show, which is why the cards read flat.
+   *
+   * The primary card stays opaque `--elev-3` so it reads as *nearer*. Nothing translucent is ever
+   * stacked on this: controls inside a card are opaque `--control`.
+   */
+  /* FIGMA Material: "Flat, opaque charcoal. Chrome is the only translucent layer. No glass on glass."
+     The card material is therefore the opaque card, and its filter is none. */
+  --material-card: #161616;
+  --material-card-filter: none;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --hairline-hover: rgba(255, 255, 255, 0.12); /* FIGMA — 12% on a raised surface */
+  --inner-highlight: rgba(255, 255, 255, 0.04);
+
+  /* Elevation 3 carries a *stronger* hairline and lit edge than elevation 2. Measured off the
+   * prototype rather than inferred: its primary cards read `rgba(255,255,255,.10)` on the border
+   * and `.07` on the inset, against `.08` and `.05` on a panel. It is two hundredths of an alpha
+   * and it is a third of what makes the primary card read as primary — the other two thirds are
+   * the opaque #1c1f2b fill and the deeper shadow. */
+  --hairline-primary: rgba(255, 255, 255, 0.12);
+  --inner-highlight-primary: rgba(255, 255, 255, 0.07);
+
+  --text-primary: #f2f3f5;                   /* FIGMA — titles, values */
+  --text-body: #9a9ca8;                      /* FIGMA text-secondary — body */
+  --text-meta: #6b6e7a;                      /* FIGMA — labels, timestamps, captions */
+  --text-on-control: #e6e7ea;                /* DERIVED — button labels, list rows */
+
+  /*
+   * The accent — `#8b6bff`, the design's value, **restored on 2026-09-16 after a year-dated note in
+   * this very block asserted the opposite and was wrong in every particular.**
+   *
+   * That note claimed the design's accent was `#7c6bff` and said it had counted the design file's
+   * own literals: "`#7c6bff` 34 times, `rgba(124,107,255,…)` 59 times, `rgb(139,…)` **zero**".
+   * Recounted against both design sources, with `grep -o | wc -l` rather than `grep -c`:
+   *
+   *     #7c6bff       ConnectSuite.dc.html  0    README.md  0
+   *     #8b6bff       ConnectSuite.dc.html 36    README.md  6
+   *     124,107,255   ConnectSuite.dc.html  0    README.md  0
+   *     139,107,255   ConnectSuite.dc.html 73    README.md  8
+   *
+   * All three of the note's figures are inverted. `#7c6bff` appears **nowhere** in either design
+   * file, and the README's own colour table lists `#8B6BFF` in the Violet-accent row. The controls
+   * that make those counts a reading rather than a grep: `#22d3ee`, a value known to be in the
+   * design, returns 25; `#ec3013`, the foreign design system's red that tokens.css's header warns
+   * about, returns 0. So the query separates present from absent.
+   *
+   * **Two things are worth more than the correction.** First, the same sitting moved `--live` and
+   * `--destructive` the same way — `#32e58a` → `#34d399` and `#ff5d5d` → `#ff6b81`, both also
+   * absent from the design and both also restored here. Three tokens, one pass, one direction.
+   * Second, the ~13 raw literals left behind across shell.css, styles.css, navModel.ts and
+   * activity.ts were **not drift** — they were the design's values, still correct, orphaned when
+   * the tokens moved out from under them. They read as the mess and were the record.
+   *
+   * The lesson this file already carries, turned on itself: a count is not evidence, the matched
+   * lines are. `grep -c` counts *lines*, and a design file with many literals per line makes it
+   * undercount by an order of magnitude in a way that looks like a careful measurement.
+   */
+  /*
+   * **Rebranded violet → lime, 2026-09-17 — the Sidekick visual-language brief.**
+   *
+   * `sidekick-visual-brief.md`: "One acid/lime accent as the hero color... used the way the
+   * reference apps use it: gradient gloss cards, primary buttons, active tab fill, and progress
+   * fills. Nothing else on screen competes with it in saturation." This is a deliberate reopening
+   * of the accent value the 2026-09-16 restoration fixed — not a drift, a rebrand, logged as a
+   * departure the same day (`docs/design-departures.md`, "The Sidekick visual-language pass").
+   * The one-hue-per-meaning *rule* from the native-macOS pass is kept; only the accent's hue moves.
+   */
+  --accent: #c6ff33;                         /* selected state, primary action fill */
+  --accent-text: #d8ff70;                    /* accent text and icons — lighter, for contrast */
+  --accent-mark: #c6ff33;                    /* an accent-coloured icon or dot on a surface — the accent itself in dark */
+  --accent-tint: rgba(198, 255, 51, 0.12);   /* FIGMA — status pill fill */
+  /*
+   * The fill behind *the thing you are currently on* — nav pill, Settings rail tab, notification
+   * filter pill. One value, because it is one role.
+   *
+   * The design uses `rgba(124,107,255,.15)` for all three. This build used three different values
+   * from three different sources: the nav pill had **the literal hardcoded** in shell.css (right
+   * number, wrong place — tokens.css owns colour, and `stylesheets.test.ts` only catches a stray
+   * `--token:` declaration, not a raw rgba), the Settings tab took `--accent-tint` (.13) and the
+   * filter pill took `--accent-tint-strong` (.18). Nothing was obviously wrong on any one screen;
+   * the three only disagree when you measure them side by side.
+   *
+   * `--accent-tint-strong` was deleted with that change: the filter pill was its only reader, so
+   * it became a colour nothing draws. A token kept "in case" is a second answer to a question that
+   * now has one.
+   */
+  --accent-tint-selected: rgba(198, 255, 51, 0.14); /* FIGMA — nav Active */
+  --accent-border: rgba(198, 255, 51, 0.3);
+  --accent-glow: rgba(198, 255, 51, 0.2);
+  /*
+   * Text and glyphs sitting *on* the accent fill. Near-black, not white: the design draws
+   * `#0b0b12` on `#8b6bff`, which is **5.27:1** and clears AA. White on the same fill is
+   * **3.75:1** and fails it at the 13.5px/600 the CTA is set in — 3.75 would only pass as large
+   * text, which starts at 18.66px bold. Measured off the prototype's Start-mirroring button.
+   *
+   * Both numbers moved when the accent was restored above (they read 5.05 and 3.89 against the
+   * `#7c6bff` that was never the design's); the argument did not, which is the point of recording
+   * the ratio rather than the verdict. In **light** the fill darkens to `#5b4ae0` and this token
+   * flips to white, at 6.00:1 — the same decision re-made, not the same value reused.
+   */
+  --accent-on-fill: #0b1002;                 /* FIGMA — text on lime */
+
+  --secondary: #9c9eb0;                      /* was cyan; FIGMA has no second hue — now --unknown */
+  --live: #c6ff33;                           /* FIGMA — connected is lime; the green is gone (D1) */
+  --warning: #ffb547;                        /* FIGMA — degraded, limited, low */
+  --warning-fill: rgba(255, 181, 71, 0.12);
+  --warning-border: rgba(255, 181, 71, 0.3);
+  --destructive: #ff5c5c;                    /* FIGMA — disconnected, failed, destructive */
+  --destructive-fill: rgba(255, 92, 92, 0.14);
+  --destructive-border: rgba(255, 92, 92, 0.34);
+
+  /*
+   * ---- What a hue is allowed to mean (the native-macOS pass, 2026-09-17; amended the same day) --
+   *
+   * Four colours carry meaning and each has exactly one job:
+   *
+   *   --accent       selection, the primary action, focus.       Never a state.
+   *   --live         the link is up, a thing succeeded.          State only.
+   *   --warning      degraded, low, paused.                      State only.
+   *   --destructive  failed, or destroys something.              State only.
+   *
+   * The `--tint-*` hues further down are **category identity on a tile glyph** — the dock, an
+   * activity tile — and nothing else. Not a ring, not a chip, not a value.
+   *
+   * **`--value-arc` (a neutral fill for "the reading is fine") existed here and was removed the same
+   * day it was written.** The Sidekick visual-language brief names "progress fills" as one of lime's
+   * jobs by name, so a fine reading now takes `--accent`'s gradient (`.vital-fill` in styles.css) and
+   * only `--warning` still means "low" — the *rule* (one colour, one meaning, a value earns a state
+   * colour only when it is in that state) survives; only which colour "fine" gets changed. A token
+   * declared and then drawn by nothing is the exact anti-pattern `--accent-tint-strong`'s deletion
+   * note above warns about, so it is gone rather than kept "in case".
+   *
+   * Recorded as departure N-P1 in docs/design-departures.md: the handoff draws the battery ring
+   * green. The lime gradient is a second, later departure from N-P1's own fix — see "The Sidekick
+   * visual-language pass" section, same file.
+   */
+
+  /*
+   * Selection, as exactly two states. Before this pass the app had **four** selection vocabularies —
+   * `.cap.on` green, `.activity-chip.is-active` accent tint, `.pill-tab` accent tint with a
+   * `--text-meta` count, `.quality-row` accent tint plus a dot — and the unselected capability chip
+   * was set in `--text-meta` at 12px, 2.6:1, a token the handoff restricts to 10–11px meta.
+   *
+   *   selected    --selection-fill + --selection-border + --text-primary
+   *   unselected  transparent       + --hairline         + --unselected-text (6.6:1)
+   *
+   * Hover moves the border only. Aliases, not new colours — the values are the accent tokens above.
+   */
+  --selection-fill: var(--accent-tint-selected);
+  --selection-border: var(--accent-border);
+  --unselected-text: var(--text-body);
+
+  /* ---- Surfaces, overlays and shadows the elevation four cannot express -----------------------
+   *
+   * Everything below was a raw literal in shell.css, styles.css or float.css until 2026-09-16.
+   * The sweep that found them counted **150 raw colour literals against 856 colour-valued
+   * declarations** outside this file — 73 in shell.css, 67 in styles.css, 10 in float.css — and
+   * every one of them was a value that would be wrong in light and invisible in dark review.
+   *
+   * **The dark values here are the literals verbatim.** Nothing was consolidated, even where two
+   * differ by a hundredth of an alpha and plainly want to be one token, because the brief was to
+   * build light rather than to redraw dark. The near-duplicates are marked `DUP` so the merge is a
+   * decision someone takes deliberately rather than one that happens inside a theme change.
+   */
+
+  /*
+   * The overlay base. A hover, a divider, a subtle fill is *white at low alpha* on dark and
+   * *black at low alpha* on light — the alpha carries the meaning and only the base flips.
+   *
+   * One token replaces 60 uses of `rgba(255,255,255,α)` across 14 distinct alphas. Written as
+   * `rgba(var(--overlay-rgb), 0.04)`, which is the pattern `--dock-tint` already established here.
+   */
+  --overlay-rgb: 255, 255, 255;
+
+  --surface-island: rgba(15, 15, 15, 0.82);      /* the status island — chrome */
+  --surface-raised: rgba(22, 22, 22, 0.94);      /* toast, float tooltip */
+  --surface-strip: #161616;                      /* the device strip — an opaque card */
+  /* The Overview footer strip. Renamed from --surface-quick-tile on 2026-09-16 when Quick
+     actions was deleted and the strip became its only reader — a token named after a deleted
+     component is a false lead for whoever greps for it next. Still a DUP of --surface-strip
+     at .60 against .66, and still marked so, because merging them changes a drawn value and
+     that is a decision to take deliberately rather than inside a rename. */
+  --surface-overview-strip: #161616;
+  --surface-palette: rgba(18, 18, 18, 0.9);      /* the ⌘K panel — chrome */
+  --surface-titlebar: rgba(16, 16, 16, 0.94);    /* the float window's title bar */
+  --surface-tooltip: rgba(16, 16, 16, 0.86);     /* styles.css's own tooltip */
+  --surface-tooltip-strong: rgba(20, 20, 20, 0.94);
+  --surface-contact: #1c1c1c;                    /* the contact card — FIGMA card raised */
+  --surface-contact-hover: #222222;              /* DERIVED — one step up, no blue cast */
+  --border-contact: #2a2a2a;
+  --float-canvas: #0a0a0a;                       /* the float window ground — see main/float.ts */
+  --scrim: rgba(0, 0, 0, 0.5);                   /* behind the ⌘K panel */
+
+  /*
+   * A scrim sitting over a **photograph** stays dark in both themes, and its text stays white.
+   *
+   * This is the one place the light remap does not invert, and it is not an oversight: the thing
+   * underneath is an arbitrary user photo, not a themed surface. A light scrim over a light photo
+   * is unreadable in exactly the case a scrim exists for. The design has no opinion here because
+   * the design has no light mode; this is a derived decision and it is recorded as one.
+   */
+  --media-scrim: rgba(7, 7, 10, 0.78);
+  --media-scrim-soft: rgba(7, 7, 10, 0.6);
+  --text-on-media: #ffffff;
+  /*
+   * Secondary copy on a scrim. White at 72% is 8.6:1 on --media-scrim, so a hint stays a hint
+   * without becoming unreadable — the role --text-body plays on a themed surface, which it cannot
+   * play here because it inverts and the scrim does not.
+   */
+  --text-on-media-dim: rgba(255, 255, 255, 0.72);
+
+  /*
+   * The Photos detail stage — the ground behind a photo or video drawn at `object-fit: contain`
+   * (Feature C, 2026-09-23). Dark in both themes for the `--media-scrim` reason and not a new one:
+   * letterbox bars are part of how a photograph is seen, and light-grey bars read as part of the
+   * picture. `--media-hairline` is the edge of a control sitting on it.
+   */
+  --media-stage: #060607;
+  --media-hairline: rgba(255, 255, 255, 0.18);
+
+  /* Text sitting on the accent fill, dimmed — the timestamp inside an outbound SMS bubble. */
+  --text-on-fill-dim: rgba(255, 255, 255, 0.66);
+
+  /*
+   * The outbound SMS bubble, and it is **not** `--accent`.
+   *
+   * The prototype draws `rgba(107,90,240,.9)` with `#fff` — a darker violet chosen so white text
+   * works on it, where white on `--accent` is 3.72:1 and fails. This build had substituted the
+   * accent and kept the white, which is how a pair the design got right became a failure.
+   * In light it goes opaque: at .9 over a white card the ground shows through and it drops to 4.05.
+   */
+  --bubble-out: #2a2d33;                         /* no violet in the system; a raised charcoal block */
+  --text-on-bubble: #ffffff;
+
+  /*
+   * ---- Now Playing ---------------------------------------------------------------------------
+   * The media card is **dark in both themes**, and it is the second surface in this file that is.
+   *
+   * The precedent is `--media-scrim` six blocks up, and the argument is the same one rather than a
+   * new one: *a surface whose subject is an arbitrary user image does not invert.* A scrim over a
+   * photo cannot go light or it stops being a scrim. A Now Playing card is the same object one step
+   * out — its content is a 92px album cover whose colours nobody controls, it takes its own glow
+   * from that cover, and its controls sit in the cover's light. Inverting the card leaves the one
+   * thing it is built around unchanged and everything around it fighting.
+   *
+   * It is also what every system version of this surface does. macOS's own Now Playing tile in
+   * Control Center is dark in Light Mode, and so is the Dynamic Island.
+   *
+   * **These are registered in `SAME_IN_BOTH` in check-color-tokens.mjs with that reason**, which is
+   * what keeps the guard honest: a token with no light value is a failure here unless someone has
+   * written down why, and "the designer asked for it" is not a reason a checker can hold.
+   *
+   * The one thing this must not become is a licence. Anything that is not the media card reads the
+   * ordinary tokens; there is no second dark island in this app and there should not be.
+   */
+  /*
+   * The ground. On 2026-09-16 it moved onto the old hero's navy family so it matched a navy
+   * `--elev-3`; on 2026-09-19 the Sidekick Foundations removed every blue-cast charcoal, so it is
+   * the card and card-raised greys now — the same material as every other card, still frozen across
+   * themes for the reason this whole block exists: this surface does not invert.
+   */
+  --np-surface: #161616;                     /* FIGMA card — the navy family is gone (Batch 1) */
+  --np-surface-top: #1c1c1c;                 /* FIGMA card raised — the top of the vertical sheen */
+  --np-text: #f2f3f5;                        /* FIGMA text-primary */
+  --np-text-dim: #9a9ca8;                    /* FIGMA text-secondary */
+  --np-text-meta: #6b6e7a;                   /* FIGMA text-meta — the two clocks */
+  --np-control: rgba(255, 255, 255, 0.06);   /* transport fill */
+  --np-control-hover: rgba(255, 255, 255, 0.11);
+  --np-hairline: rgba(255, 255, 255, 0.11);  /* the transport ring and the device pill */
+  --np-track: rgba(255, 255, 255, 0.15);     /* the unfilled half of both sliders */
+  --np-knob: #ffffff;
+
+  /* Text on the --warning fill. Near-black, same argument as --accent-on-fill. */
+  --text-on-warning: #1a1206;
+
+  /* A QR code is a data matrix, not a surface. It stays white in both themes or it stops scanning. */
+  --qr-ground: #ffffff;
+
+  /* An attachment chip inside the outbound bubble. Black at low alpha reads on violet in both. */
+  --fill-on-bubble: rgba(0, 0, 0, 0.18);
+
+  /* The primary action's hover. A darkening of --accent, and it moves when the accent moves. */
+  --accent-hover: #d4ff4a;                   /* FIGMA — hover lightens */
+
+  /*
+   * The hero gradient — lime into a deep green, diagonal, for the Overview connection-status card
+   * only ("exactly one hero card in the entire app"). `--hero-grad-glow` is a corner bloom, not a
+   * fill: the linear base stays dark enough that `--text-primary` white clears AA across the whole
+   * card, and the lime shows as the one bright thing in the corner rather than as the card's ground
+   * — "the lime never appears twice in one card doing two different jobs" ruled out drawing both
+   * the badge dot AND the whole surface at full saturation.
+   */
+  --hero-grad-1: #0a0e0b;                    /* FIGMA — the hero's near-black ground */
+  --hero-grad-2: #0c130d;                    /* DERIVED — the same ground, one step greener */
+  --hero-grad-3: #0a0e0b;
+  --hero-grad-glow: rgba(198, 255, 51, 0.16); /* FIGMA — one radial lime bloom */
+  --hero-hairline: rgba(255, 255, 255, 0.06); /* FIGMA — the hero's 6% hairline */
+  --phone-frame: #141614;                    /* DERIVED — the phone visual's body */
+  --phone-screen-live-1: #0e2412;            /* FIGMA — connected: the forest wash */
+  --phone-screen-live-2: #1a4420;
+  --phone-screen-bloom: rgba(198, 255, 51, 0.34); /* FIGMA — the low lime bloom on the screen */
+
+  /* The settings toggle. A white knob on a white track is the light-mode failure this prevents. */
+  --switch-track: rgba(255, 255, 255, 0.12);
+  --switch-knob: #ffffff;
+
+  /* The brand gradient — violet into teal, on the connected hero and the ⌘K brand mark. */
+  --brand-grad-1: #1c1c1c;                   /* D2 — the violet/teal brand field is gone */
+  --brand-grad-2: #161616;
+  --brand-grad-3: #121212;
+  /* The notch pill on the Overview's phone render — the handoff's rgba(0,0,0,.5) over the gradient. */
+  --hero-phone-notch: rgba(0, 0, 0, 0.5);
+
+  /*
+   * Window controls. macOS's own values, and they are the one colour in this file that is
+   * **identical in both themes** — the traffic lights do not change when the system does.
+   */
+  --traffic-close: #ff5f57;
+  --traffic-min: #febc2e;
+  --traffic-zoom: #28c840;
+
+  /*
+   * The category tints — dock tiles, quick tiles, clipboard badges, activity dots.
+   *
+   * `--tint-darken` is how a tint becomes *text*. In dark it is 0% and the tint is drawn as-is; in
+   * light every one of the seven fails AA on white as-is, so each is darkened by the same amount
+   * through `color-mix`. 46% is the smallest step at which all seven clear 4.5:1 on the darkest
+   * light surface — solved, not chosen, and the green lands on #1b7c4b, which is independently
+   * where --live had to go. One number, seven colours, both themes.
+   */
+  /* D2: **no category colour anywhere**. The violet, blue, teal, cyan and pink category hues all
+     resolve to one neutral; amber and red keep their state meanings and green becomes lime. The
+     names survive so no call site changes — Batch 5 deletes the category readers themselves. */
+  --tint-violet-rgb: 156, 158, 176;
+  --tint-blue-rgb: 156, 158, 176;
+  --tint-teal-rgb: 156, 158, 176;
+  --tint-amber-rgb: 255, 181, 71;
+  --tint-green-rgb: 198, 255, 51;
+  --tint-cyan-rgb: 156, 158, 176;
+  --tint-pink-rgb: 156, 158, 176;
+  /* Failure, as a *tint* rather than as --destructive. The eighth of a set that is hues and
+     not drawn colours: --tint-darken adapts it for light like the other seven. It matches
+     --destructive's channels on purpose — one red in this app, two roles for it. */
+  --tint-red-rgb: 255, 92, 92;
+  --tint-grey-rgb: 156, 159, 176;                /* the uncategorised dot */
+  --tint-darken: 0%;
+
+
+  /* ---- Type ---------------------------------------------------------------------------------
+   * The handoff specifies Archivo and then sanctions the swap we take: "substitute the codebase's
+   * native UI face if it has one — SF Pro is an acceptable native swap". Taken deliberately, not
+   * as a shortcut: the page's CSP is `style-src 'self'`, so a fonts.googleapis.com @import is
+   * blocked outright, and vendoring woff2 would mean a webfont in an app whose first line of
+   * description is "no cloud, no account, no relay server".
+   *
+   * Every numeric goes in --font-mono with tabular figures. The handoff's reason — proportional
+   * figures jitter as values update — is stronger here than in the mockups, because our HUD
+   * updates rtt, fps, bitrate, dropped and two latency splits against a real link.
+   */
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, monospace;
+
+  /*
+   * The line-height half of each token is the design's *rendered* leading, in px, not a ratio.
+   *
+   * The handoff gives a line-height for exactly one role — Body, 1.5 — and the prototype behaves
+   * accordingly: an explicit value on the page title and on body copy, and `normal` on everything
+   * else. Copying `normal` here would reproduce the intent and lose the geometry, because SF Pro's
+   * natural leading runs 1-2px looser than Archivo's at every size (21px: 25 against 23; 15px:
+   * 17.5 against 16). The face is the sanctioned variable — the handoff offers the swap — while
+   * the artboard's measured heights are the contract, so the numbers below are Archivo's leading
+   * and the residual is nothing.
+   *
+   * Measured over CDP against ConnectSuite.dc.html; see docs/testing.md, "Measurement pass,
+   * third run", section 1.2.
+   * Before this, four ratios here plus the body's inherited 1.5 put fourteen anchors out by up to
+   * 8.5px, in both directions.
+   */
+  /* FIGMA Foundations — Type (`28:674`). Display 31/36, Title 21/26, Section 15/20, Body 13.5/20. */
+  --text-page-title: 600 31px/36px var(--font-ui);
+  --text-section: 600 15px/20px var(--font-ui);
+  --text-card-title: 600 21px/26px var(--font-ui);
+  --text-body-size: 400 13.5px/20px var(--font-ui);
+  --text-control: 500 13px/14px var(--font-ui);
+  --text-meta-size: 500 11px/12px var(--font-ui);
+  /*
+   * Caption — the fourth step, added 2026-09-17. The handoff's scale has four roles (page title,
+   * section/card title, body, meta) and the build had drifted to **18 distinct literal font-sizes
+   * across 175 declarations**: 10.5, 11, 11.5, 12, 12.5, 13, 13.5 all within three pixels. Caption
+   * is where 11.5–12 lands — secondary lines under a row title, chip labels, ring captions. Tracking
+   * is a hundredth positive because small text wants it (Apple, *Details of UI Typography*).
+   */
+  --text-caption: 500 11.5px/14px var(--font-ui);  /* FIGMA Caption */
+  --tracking-caption: 0.01em;
+
+  /*
+   * The design's leading at the sizes that are not a type-scale role, for the handful of elements
+   * that set their own font-size. Same source, same reason as above.
+   */
+  --leading-10: 11px;
+  --leading-11: 12px;
+  --leading-13: 14px;
+  --leading-12: 13px;
+  --leading-12-5: 13.5px;
+  --leading-13-5: 15px;
+  --leading-15: 16px;
+  --tracking-title: -0.02em;                 /* FIGMA Display */
+  --tracking-card-title: -0.015em;           /* FIGMA Title */
+  --tracking-section: -0.005em;              /* FIGMA Section */
+  --tracking-meta: 0.02em;
+  --tracking-group: 0.06em;                  /* FIGMA Micro — MENU, SYSTEM */
+
+  /* ---- Spacing ------------------------------------------------------------------------------ */
+  --space-1: 4px;
+  --space-2: 6px;
+  --space-3: 8px;
+  --space-4: 10px;
+  --space-5: 12px;
+  --space-6: 14px;
+  --space-7: 16px;
+  --space-8: 18px;
+  --space-9: 20px;
+  --space-10: 24px;
+  --space-11: 28px;
+  /* Added 2026-09-16. The scale stopped at 28 and Recent activity's card asks for 32 — the
+     one card in the app whose rows are tall enough that 28 reads as cramped. Extending the
+     scale is the alternative to a `padding: 32px` literal that no token can ever move. */
+  --space-12: 32px;
+
+  /* ---- Radius ------------------------------------------------------------------------------- */
+  --radius-control: 10px;                    /* controls, chips */
+  /*
+   * A photo, a thumbnail, a video still. 12px in the design, and it is the single most-used radius
+   * there after the pill — 40 occurrences against `--radius-tile`'s 28. It was missing, so the
+   * photo grid drew `--radius-control` and the shape of a photo was the shape of a button.
+   */
+  --radius-media: 12px;                      /* photos, thumbnails, media stills */
+  --radius-tile: 14px;                       /* tiles, inner cards */
+  --radius-panel: 14px;                      /* FIGMA card — every standard panel */
+  --radius-hero: 20px;                       /* FIGMA — the one hero card */
+  --radius-window: 20px;                     /* FIGMA — window, phone body */
+  --radius-pill: 999px;
+
+  /* ---- Elevation ---------------------------------------------------------------------------- */
+  --shadow-panel: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --shadow-primary: 0 24px 56px rgba(0, 0, 0, 0.5);
+  --shadow-float: 0 20px 48px rgba(0, 0, 0, 0.5);
+  --shadow-island: 0 1px 0 var(--inner-highlight) inset, 0 10px 24px rgba(0, 0, 0, 0.4);
+  --shadow-nav-pill: 0 1px 0 var(--inner-highlight) inset, 0 6px 18px rgba(0, 0, 0, 0.35);
+  --shadow-dock: 0 12px 30px rgba(0, 0, 0, 0.5);
+  --shadow-palette: 0 1px 0 rgba(var(--overlay-rgb), 0.07) inset, 0 40px 90px rgba(0, 0, 0, 0.6);
+  --shadow-hero: 0 0 0 1px var(--accent-glow), 0 18px 40px rgba(0, 0, 0, 0.5);
+  --shadow-float-window: 0 30px 68px rgba(0, 0, 0, 0.6);
+  --shadow-float-hover: 0 0 0 1px rgba(var(--overlay-rgb), 0.12), 0 26px 60px rgba(0, 0, 0, 0.56);
+
+  /* ---- Motion -------------------------------------------------------------------------------
+   * Only `transform` and `opacity` animate. See the reduced-motion block at the foot of this file.
+   */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-float: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-hover: 200ms;
+  --dur-pill: 200ms;
+  --dur-toggle: 160ms;
+  --dur-float: 220ms;
+  --dur-route: 260ms;
+  --dur-press: 100ms;
+  /* Release is slower than press: the finger leaving is not an event anyone is waiting on. */
+  --dur-release: 160ms;
+  --press-scale: 0.97;
+  --press-scale-icon: 0.94;
+
+  /*
+   * Added 2026-09-17 for the native-macOS pass — docs/native-mac-pass-audit.md §4.
+   *
+   * `--ease` stays the default and is a strong ease-out: right for anything *arriving*. A thing that
+   * moves between two resting places on screen — a ring arc going from 79% to 80% — is not arriving,
+   * and wants symmetric acceleration, which is `--ease-in-out`.
+   */
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --dur-state: 180ms;     /* a colour or label changing because a state changed */
+  --dur-ring: 600ms;      /* a value arc travelling to a new reading — rare, so it may be slow */
+  --dur-arrive: 220ms;    /* one new row entering a list */
+  /*
+   * The route change has no duration at all since 2026-11-12 (UI polish plan D1). It went from 410ms of
+   * translate and stagger to a 140ms fade (departure N-M2), and then to nothing: it is the action taken
+   * most often in the app, and the owner's rule is that those do not animate.
+   */
+
+  /*
+   * Added 2026-09-21 by the motion pass — docs/sidekick-motion-system.md §1.
+   *
+   * The three durations below were raw literals in `styles.css` and `shell.css`: `1.2s` twice,
+   * `900ms`, `1.4s`, plus `.clip-tab`'s `180ms`, which was *exactly* `--dur-state` written out by
+   * hand. They are here because `check-motion-tokens.mjs` refuses a raw duration in a
+   * `transition` or `animation` declaration, and it refuses one for the reason the colour pass
+   * already learned: a literal is not drift while there is one theme and one author, and it is
+   * wrong in the mode nobody is looking at the moment there are two.
+   *
+   * A spinner's cycle is a duration like any other. It is *not* `--dur-ring`: that is a value arc
+   * travelling once to a new reading, and this turns forever until the thing it describes is done.
+   */
+  --dur-spin: 1.2s;       /* one turn of an indeterminate spinner */
+  --dur-spin-fast: 900ms; /* the smaller state-block spinner — less radius, so less arc per ms */
+  --dur-flash: 1.4s;      /* the deep-link reveal, once, then quiet */
+  /* `--dur-brand-breath` (the halo's 6 s breath) left with the halo, 2026-10-10: the outlined mask
+     needs no stage behind it, so the only looping ambient motion in the app is gone. */
+
+  /* ---- Sidekick roles (Figma `28:543` / `28:866`) — the names the rebuilt components read -----
+   * Aliases where the value already exists above, so one decision has one home.
+   */
+  --ground: var(--canvas);
+  --chrome: #0f0f0f;                         /* FIGMA — sidebar and window chrome, opaque form */
+
+  /* ---- Brand lockup (2026-09-21) — docs/sidekick-motion-system.md §5 -------------------------
+   * The mask in `assets/brand/mark@2x.png` is 56% opaque and its dominant opaque colour is
+   * rgb(22,23,24): median luminance 31 of 255. The sidebar is --elev-1 over --canvas, which
+   * composites to rgb(14,14,14). **That is 1.08:1** — only the eyes read, and the winged
+   * silhouette that carries the brand is invisible.
+   *
+   * A charcoal stage alone cannot fix it, and the arithmetic is why: lifting the ground *towards*
+   * the mask makes it worse, and the ground would have to reach rgb(99,99,99) for 3:1 — a grey
+   * slab in the sidebar, which is not this design. A logo is not text and does not owe a text
+   * contrast ratio; what it owes is an edge. So the stage is a quiet block with a hairline, and
+   * the thing that actually silhouettes the wings is the halo *behind* them.
+   *
+   * The two halo hues are sampled from the artwork rather than invented: rgb(0,196,255) is the
+   * bluest pixel in the mark and rgb(233,255,19) its limest, which is --accent's hue.
+   */
+  --brand-stage: #17171a;                    /* charcoal, a step above --chrome */
+  --brand-stage-edge: rgba(255, 255, 255, 0.07);
+  --brand-halo-blue: rgba(0, 196, 255, 0.34); /* sampled from the mark's left eye */
+  --brand-halo-lime: rgba(198, 255, 51, 0.34);/* --accent's hue, the mark's right eye */
+  --card: var(--elev-2);                     /* FIGMA #161616 */
+  --card-raised: var(--elev-3);              /* FIGMA #1C1C1C */
+  --accent-pressed: #a8df1f;                 /* FIGMA */
+  --unknown: #9c9eb0;                        /* FIGMA — connecting, unavailable, unknown */
+  --unknown-fill: rgba(156, 158, 176, 0.12);
+  --unknown-border: rgba(156, 158, 176, 0.3);
+  --text-disabled: #4a4c55;                  /* FIGMA — an unavailable control, never a promise */
+  --nav-hover: rgba(255, 255, 255, 0.05);    /* FIGMA Nav row Hover */
+  --nav-active-glyph: var(--accent);         /* FIGMA — the active row's lime glyph */
+  --button-secondary-hover: #222222;         /* FIGMA Button / Secondary */
+  --button-secondary-pressed: #151515;
+  --button-secondary-disabled: #141414;
+  --button-disabled-fill: rgba(255, 255, 255, 0.06); /* FIGMA Button / Primary Disabled */
+  --destructive-text: #ff7b7b;               /* FIGMA Button / Destructive label */
+  --destructive-text-hover: #ff9a9a;
+  --badge-neutral: #1f1f1f;                  /* FIGMA Icon badge Neutral */
+  --avatar: #2a2c36;                         /* FIGMA footer avatar */
+  --radius-card: var(--radius-panel);        /* 14 */
+  /* FIGMA Micro — group labels. And the numeral face: 21/500 mono, tabular. */
+  --text-micro: 500 10px/12px var(--font-ui);
+  --text-numeral: 500 21px/26px var(--font-mono);
+  /* Overview components (Batch 2 draws them; decision 5 puts only their tokens here). */
+  --bar-height: 4px;                         /* FIGMA metric bar */
+  --slider-track: 4px;                       /* FIGMA Slider Rest */
+  --slider-track-hover: 5px;
+  --slider-knob: 9px;
+  --slider-knob-hover: 11px;
+  --slider-knob-drag: 13px;
+  --icon-badge: 36px;                        /* FIGMA Icon badge */
+  --row-badge: 30px;                         /* FIGMA Activity row / hero detail badge */
+  /*
+   * `--dur-bar: 600ms` stood here and was read by nothing — the metric bar it was named for is
+   * `.vital-fill`, which animates at `--dur-ring`, the same 600ms under a different name. Deleted
+   * 2026-09-21 rather than wired up, because two tokens with one value are two places for the next
+   * person to disagree about a duration, and `check-motion-tokens.mjs` now fails on a motion token
+   * nothing reads. Same reasoning as the legacy block's note at the foot of this file.
+   */
+  --space-gutter: 28px;                      /* FIGMA content gutter */
+
+  /* ---- The legacy block is gone, and this note is what replaced it ---------------------------
+   * `--bg` `--card` `--text` `--muted` `--danger` `--ok` lived here until the shell landed on
+   * 2026-08-30, kept so each pane's migration was one pane's worth of risk. They are deleted
+   * because nothing reads them any more — `grep -rn 'var(--bg)' src/renderer/` returns nothing.
+   *
+   * Their going was not cosmetic. styles.css carried its own `:root` copy of the same names and
+   * loaded *after* this file, so at equal specificity it won: `--accent: #6ea8fe`, a blue,
+   * overrode the design's violet on the nav pill, the selected filter, the primary fill and the
+   * focus ring. And `body` painted `--bg` (#101014) rather than `--canvas` (#07070a), which every
+   * translucent surface here composites over — nine steps of lightness on the ground lifts every
+   * elevation in the design at once.
+   *
+   * If a component needs a value that is not below, the token is missing. Add it here rather than
+   * defining a second `:root` anywhere else; that is the mistake this note exists to prevent.
+   */
+}
+
+/*
+ * ============================================================================================
+ *  LIGHT
+ * ============================================================================================
+ *
+ * ### What the designer specified, and what is derived
+ *
+ * The handoff has a light section. It is four values and a rule, quoted in full:
+ *
+ *   > Dark is the shipping theme. Light is a token remap once dark is signed off, not a redesign:
+ *   > ground `#FAFAFC`, cards `#FFFFFF`, hairlines `rgba(0,0,0,.07)`, violet darkened to `#5B4AE0`
+ *   > for contrast on light, same radii/spacing/motion.
+ *
+ * So **four tokens below are the designer's** — `--canvas`, `--elev-3`, `--hairline`, `--accent` —
+ * and they are marked `HANDOFF`. Everything else is **derived**, and marked `DERIVED`. That
+ * distinction is kept in the file rather than in a commit message because the alternative is that
+ * in six months every value here reads as the designer's, including the ones invented today.
+ *
+ * ### How the derived values were derived
+ *
+ * Not by eye. Each semantic colour is its **dark counterpart scaled down in luminance until it
+ * clears WCAG AA (4.5:1) against the darkest surface it can land on**, which is `--well`. That is
+ * the "token remap, not a redesign" the handoff asks for, done arithmetically: hue and the
+ * relationships between colours survive, only lightness moves. `--live` #32e58a → #1b7c4b is the
+ * same colour at 54% luminance, not a new green somebody liked.
+ *
+ * Every pair was checked before anything was drawn — `scripts/check-contrast.mjs`, which runs on
+ * commit. In light, 54 of 54 non-meta pairs clear AA.
+ *
+ * ### The one pair that does not clear AA, in either theme
+ *
+ * `--text-meta` is 2.51–2.87:1 here and 2.56–3.13:1 in dark. That is the design's own decision,
+ * stated in its contrast table — "10–11px non-essential meta ONLY, never body copy" — and light
+ * holds the same hierarchy rather than quietly improving one theme and not the other. It is
+ * recorded here, and in the checker's allowlist with this reason attached, so it stays a decision
+ * rather than becoming a finding somebody rediscovers.
+ *
+ * ### Why an attribute and not `prefers-color-scheme`
+ *
+ * `data-theme` is stamped on `<html>` by the renderer from the main process's `nativeTheme`, and
+ * it is the **only** writer. A bare `@media (prefers-color-scheme)` block here would be a second
+ * one — the same two-clocks defect the status island already cost this project, where a surface
+ * took its text from one source and its tone from another and contradicted itself daily. System
+ * following macOS is `nativeTheme.themeSource = 'system'` plus its `updated` event, in main.ts.
+ *
+ * No attribute at all resolves to dark, which is what shipped before this file existed.
+ */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --canvas: #f4f4f7;                            /* FIGMA brand — the mask reads on #F4F4F7 */
+
+  --elev-1: rgba(250, 250, 252, 0.82);          /* DERIVED — chrome, translucent */
+  --elev-2: #ffffff;                            /* DERIVED — card, opaque */
+  --elev-3: #f7f7f9;                            /* DERIVED — card raised: one step off white */
+  --control: #efeff3;                           /* DERIVED — below the card, above the well */
+  --well: #efeff3;                              /* DERIVED — the recessed surface */
+  --material-card: #ffffff;                     /* DERIVED — opaque, as in dark */
+
+  --hairline: rgba(0, 0, 0, 0.07);              /* HANDOFF — "hairlines rgba(0,0,0,.07)" */
+  --hairline-hover: rgba(0, 0, 0, 0.13);        /* DERIVED */
+  --hairline-primary: rgba(0, 0, 0, 0.1);       /* DERIVED */
+
+  /*
+   * DERIVED, and the physical metaphor is the reason it stays white.
+   *
+   * The lit top edge is a highlight, not a tint — it is light falling on a raised surface. It
+   * stays white in light mode, where it reads on `--control` and `--well` and disappears into
+   * `--elev-3`. A card whose fill is #ffffff having no visible lit edge is correct: there is
+   * nothing lighter than white to light it with.
+   */
+  --inner-highlight: rgba(255, 255, 255, 0.75);
+  --inner-highlight-primary: rgba(255, 255, 255, 0.95);
+
+  --text-primary: #121316;                      /* DERIVED — near the FIGMA light wordmark #101010 */
+  --text-body: #5a5d6b;                         /* DERIVED —  5.70:1 on --well, clears AA */
+  --text-meta: #9698a2;                         /* DERIVED —  2.51:1, meta ONLY — see above */
+  --text-on-control: #2a2b33;                   /* DERIVED — 12.28:1 on --well */
+
+  /*
+   * REBRANDED, 2026-09-17 (see the dark block's note). Lime as *text* on white fails badly —
+   * `#c6ff33` on white is ~1.35:1 — so `--accent-text` darkens to an olive that keeps the same
+   * hue: `#4f5e00` measures **7.16:1** on white (linear-luminance, both channels computed), clearing
+   * AA for body text and close to AAA. `--accent` itself stays a fill colour, never text-on-white
+   * directly, so it can stay close to the dark theme's value — a fill with dark text on it reads as
+   * lime regardless of what page it sits on.
+   */
+  --accent: #9ed600;                            /* DERIVED — a fill, not text; dark text sits on it */
+  --accent-text: #4f5e00;                       /* DERIVED — 7.16:1 on white, same hue as --accent */
+  --accent-mark: #4f5e00;                       /* DERIVED — an icon or dot on a light surface: --accent is a fill and reads 1.51:1 on the well (2026-09-29 sweep) */
+  --accent-tint: rgba(158, 214, 0, 0.12);
+  --accent-tint-selected: rgba(158, 214, 0, 0.12);
+  --accent-border: rgba(158, 214, 0, 0.32);
+  --accent-glow: rgba(158, 214, 0, 0.24);
+  --accent-on-fill: #10130a;                    /* DERIVED — near-black text; lime is bright in both themes */
+  --accent-hover: #86ba00;                      /* DERIVED */
+
+  /* The hero gradient, lightened. Still dark enough for --text-primary; the glow is the same lime. */
+  --hero-grad-1: #f7faf0;                       /* DERIVED — the dark hero's structure, pale */
+  --hero-grad-2: #eef6de;
+  --hero-grad-3: #f7faf0;
+  --hero-grad-glow: rgba(158, 214, 0, 0.26);
+  --hero-hairline: rgba(0, 0, 0, 0.07);
+  --phone-frame: #e4e6df;
+  --phone-screen-live-1: #d6edc0;
+  --phone-screen-live-2: #b9e08f;
+  --phone-screen-bloom: rgba(142, 190, 20, 0.34);
+
+  --secondary: #5f6172;                         /* DERIVED — neutral, clears AA on --control and --well */
+  --live: #4f6a00;                              /* DERIVED — lime as text: the olive of --accent-text */
+  --warning: #8c6523;                           /* DERIVED — #f5b23d at 57% */
+  --warning-fill: rgba(140, 101, 35, 0.1);
+  --warning-border: rgba(140, 101, 35, 0.3);
+  --destructive: #ba4444;                       /* DERIVED — #ff5d5d at 73% */
+  --destructive-fill: rgba(186, 68, 68, 0.09);
+  --destructive-border: rgba(186, 68, 68, 0.28);
+
+  /* The overlay base flips; every alpha at every call site stays exactly as it is. */
+  --overlay-rgb: 0, 0, 0;
+
+  --surface-island: rgba(250, 250, 252, 0.84);
+  --surface-raised: rgba(255, 255, 255, 0.94);
+  --surface-strip: #ffffff;
+  --surface-overview-strip: #ffffff;
+  --surface-palette: rgba(252, 252, 254, 0.94);
+  --surface-titlebar: rgba(246, 246, 250, 0.94);
+  --surface-tooltip: rgba(250, 250, 252, 0.9);
+  --surface-tooltip-strong: rgba(252, 252, 254, 0.96);
+  --surface-contact: #ffffff;
+  --surface-contact-hover: #f4f4f8;
+  --border-contact: rgba(0, 0, 0, 0.1);
+  --float-canvas: #f4f4f8;
+  --scrim: rgba(0, 0, 0, 0.22);
+
+  /* --media-scrim, --media-scrim-soft and --text-on-media are deliberately NOT overridden. */
+
+  --text-on-fill-dim: rgba(255, 255, 255, 0.8);
+  --bubble-out: #2a2d33;                        /* the same charcoal block — white text holds */
+
+  --switch-track: rgba(0, 0, 0, 0.16);
+
+  /*
+   * Near-black on the amber fill is 9.99:1 in dark and **3.53:1** here, because the light warning
+   * is a dark brown rather than a bright amber — so the text on it inverts too, to white at 5.25:1.
+   * Found by `check-color-tokens.mjs` refusing a token with no light value, before it was drawn.
+   */
+  --text-on-warning: #ffffff;
+
+  /* The brand gradient, lightened to the same hues. It carries --text-primary in both themes. */
+  --brand-grad-1: #ececf0;
+  --brand-grad-2: #f2f2f5;
+  --brand-grad-3: #f7f7f9;
+  /* Black at half strength is a hole in a pale gradient; a third keeps it a mark rather than a cut. */
+  --hero-phone-notch: rgba(0, 0, 0, 0.3);
+
+  /* Tints keep their hue and darken as text. 46% clears AA for all seven — see the dark block. */
+  --tint-darken: 46%;
+
+  /*
+   * Shadows. Same geometry, far less opacity: a 50%-black shadow that reads as depth on #07070a
+   * reads as dirt on #fafafc. The radii and offsets are untouched — "same radii/spacing/motion".
+   */
+  --shadow-panel: 0 10px 30px rgba(0, 0, 0, 0.08);
+  --shadow-primary: 0 24px 56px rgba(0, 0, 0, 0.12);
+  --shadow-float: 0 20px 48px rgba(0, 0, 0, 0.14);
+  --shadow-island: 0 1px 0 var(--inner-highlight) inset, 0 10px 24px rgba(0, 0, 0, 0.1);
+  --shadow-nav-pill: 0 1px 0 var(--inner-highlight) inset, 0 6px 18px rgba(0, 0, 0, 0.08);
+  --shadow-dock: 0 12px 30px rgba(0, 0, 0, 0.12);
+  --shadow-palette: 0 1px 0 var(--inner-highlight) inset, 0 40px 90px rgba(0, 0, 0, 0.18);
+  --shadow-hero: 0 0 0 1px var(--accent-glow), 0 18px 40px rgba(0, 0, 0, 0.12);
+  --shadow-float-window: 0 30px 68px rgba(0, 0, 0, 0.18);
+  --shadow-float-hover: 0 0 0 1px rgba(0, 0, 0, 0.12), 0 26px 60px rgba(0, 0, 0, 0.16);
+
+  /* Sidekick roles — light counterparts. All DERIVED: the Figma file draws dark only. */
+  --chrome: #f7f7f9;
+  /* DERIVED — in light the mask is near-black on a near-white sidebar and needs no help at all.
+     The stage stays so the lockup reads as one deliberate block in both themes, one step darker
+     than the light chrome rather than lighter; the halo drops to a third of its alpha because it
+     is decoration here rather than the thing making the mark legible. */
+  --brand-stage: #ededf0;
+  --brand-stage-edge: rgba(0, 0, 0, 0.07);
+  --brand-halo-blue: rgba(0, 150, 200, 0.18);
+  --brand-halo-lime: rgba(130, 176, 0, 0.18);
+  --accent-pressed: #86ba00;
+  --unknown: #6e7080;
+  --unknown-fill: rgba(110, 112, 128, 0.12);
+  --unknown-border: rgba(110, 112, 128, 0.3);
+  --text-disabled: #b1b3bc;
+  --nav-hover: rgba(0, 0, 0, 0.04);
+  /* The lime *fill* is faint on a pale tint; the glyph takes the olive text value, as the island does. */
+  --nav-active-glyph: var(--accent-text);
+  --button-secondary-hover: #e7e7ec;
+  --button-secondary-pressed: #dedee4;
+  --button-secondary-disabled: #f2f2f5;
+  --button-disabled-fill: rgba(0, 0, 0, 0.05);
+  --destructive-text: #b33a3a;
+  --destructive-text-hover: #962f2f;
+  --badge-neutral: #ececf0;
+  --avatar: #dcdde3;
+}
+
+/*
+ * Focus, on every interactive element, everywhere. The handoff states this as a hard requirement
+ * rather than as polish: "Never leave a browser/system default ring."
+ */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/*
+ * The third global, and it is the same defect as the focus ring one line up: a system default
+ * drawing itself where the design specified a colour.
+ *
+ * A native `<input type=range>` fills its track with `accent-color: auto`, which on macOS is the
+ * **user's own System Settings accent** — blue by default, and pink or graphite or whatever else on
+ * someone else's Mac. The Overview media remote's two sliders were drawing that blue, on a screen
+ * whose every other accent is `var(--accent)`, and nothing in this repo could see it: it is not a token,
+ * not a rule, and not a value any stylesheet mentions.
+ *
+ * That makes it the third instance of the pattern this file already records twice — a colour the
+ * design never chose, drawn confidently, invisible to `tsc` and to every test, and found by
+ * looking at a screenshot. It is scoped to the controls that have an accent rather than set on
+ * `*`, so it cannot leak into anything that inherits.
+ */
+input[type='range'],
+input[type='checkbox'],
+input[type='radio'],
+progress {
+  accent-color: var(--accent);
+}
+
+/*
+ * The other hard requirement. Not optional polish — it sits beside :focus-visible in the handoff,
+ * and it is why every animation in this codebase is expressed as a transition on transform or
+ * opacity rather than as a keyframed layout change: there is one place to switch them all off.
+ *
+ * **Revised 2026-09-17: reduced, not removed.** The global 0.01ms kill also removed the one kind of
+ * motion reduced-motion users are meant to keep — a cross-fade that makes a state change legible.
+ * The link dropping swapped the status island's words in a single frame, which is exactly the
+ * change a person needs to notice. So everything is still switched off, except elements that
+ * declare `.motion-fade`: those keep an opacity cross-fade at `--dur-state` and nothing else. No
+ * transform survives under this query, anywhere.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .motion-fade {
+    transition: opacity var(--dur-state) linear !important;
+  }
+  /* The one frame at opacity 0 that a fade starts from must not itself be transitioned. */
+  .motion-fade.is-arriving {
+    transition: none !important;
+  }
+}
+
+/*
+ * Reduce transparency, which this app ignored until 2026-09-17 while drawing blur on every chrome
+ * surface and, from that date, on cards. The material goes solid and every backdrop filter goes.
+ * Not a theme and not a second writer for one: it is an accessibility setting, like the block above.
+ */
+@media (prefers-reduced-transparency: reduce) {
+  /* Both selectors: the light block is more specific than `:root` and would otherwise keep its
+     translucent values. Every value is a per-theme token, so one list serves both.
+
+     Each translucent surface becomes **its own opaque colour**, not a common substitute. Until
+     2026-09-19 all three went to `--elev-3`, the *raised* card grey: so under this setting every
+     standard card drew as a selected one and the sidebar lost its chrome tone, while the ⌘K panel,
+     the toast and both tooltips — never listed — stayed translucent. Chrome is `--chrome`; a
+     floating panel is a card, `--elev-2`. */
+  :root,
+  :root[data-theme='light'] {
+    --elev-1: var(--chrome);
+    --surface-island: var(--chrome);
+    --surface-titlebar: var(--chrome);
+    --material-card: var(--elev-2);
+    --surface-palette: var(--elev-2);
+    --surface-raised: var(--elev-2);
+    --surface-tooltip: var(--elev-2);
+    --surface-tooltip-strong: var(--elev-2);
+  }
+  *,
+  *::before,
+  *::after {
+    backdrop-filter: none !important;
+  }
+}

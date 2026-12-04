@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <external-path name="downloads" path="Download/ConnectSuite/" />
+    <cache-path name="transfer_cache" path="transfers/" />
+    <!-- Phase D, D7: the one clipboard image file, cacheDir/clip/current.png or .jpg (docs/protocol.md). -->
+    <cache-path name="clip_image" path="clip/" />
+    <files-path name="internal" path="." />
+</paths>

@@ -1,0 +1,154 @@
+# Packaging for Sidekick on macOS.
+#
+# ## What this file does today, and what it refuses to do
+#
+# It builds an **unsigned, un-notarized** .dmg and .zip. That is the whole of what can honestly be
+# produced without an Apple Developer account, and the signing and notarization settings below are
+# written out in full with their credentials blank rather than omitted — so the day the account
+# exists, the change is filling in two values and flipping one boolean, not designing this section
+# under time pressure.
+#
+# Nothing here signs, notarizes, staples or publishes. `publish: never` is set explicitly on every
+# target for that reason: electron-builder will otherwise try to publish on a tagged build, and a
+# default that uploads is not a default this project wants.
+#
+# ## What an unsigned build costs the person who receives it
+#
+# Stated here because it is the first thing they will hit and the .dmg cannot explain itself:
+#
+#  - macOS quarantines anything downloaded from a browser or copied off a mounted image, and
+#    Gatekeeper refuses to open an unsigned quarantined app on a double-click. The user has to
+#    right-click → Open, or clear the attribute with `xattr -d com.apple.quarantine`.
+#  - A locally built app that never crossed a browser is *not* quarantined and opens normally.
+#  - `safeStorage` — which holds this Mac's TLS private key — is keyed to the bundle identifier, so
+#    an `appId` that changes between builds is an identity that changes with it and a phone that
+#    then refuses the new fingerprint. That is why `appId` is pinned and must not be edited
+#    casually. See `docs/phase-9-distribution-audit.md` D5.
+#
+#    **It was edited on 2026-09-17 anyway, for the ConnectSuite → Sidekick rebrand, by explicit
+#    instruction naming the new value.** The consequence this comment warns about is not avoided,
+#    it is accepted: every Mac this build lands on mints a new identity, and every phone already
+#    paired to the old one has to be paired again from a fresh QR code. Recorded as a departure in
+#    docs/design-departures.md rather than left for the next reader to rediscover by watching a
+#    real device refuse to reconnect.
+
+appId: com.chetan.sidekick.desktop
+productName: Sidekick
+copyright: © 2026 Sidekick
+
+directories:
+  output: release
+  buildResources: build
+
+# `dist/` is the compiled output; `entry.js` is the Electron entry point that requires it. Sources
+# and tests are deliberately absent from the package — there is no reason for a user's machine to
+# carry the test suite, and `src/**/*.test.ts` in a shipped app is how a debug seam gets found.
+files:
+  - entry.js
+  - dist/**/*
+  - package.json
+  - '!**/*.map'
+  - '!**/*.test.*'
+  - '!**/*.testkit.*'
+
+asar: true
+
+mac:
+  category: public.app-category.utilities
+  # The Dock and Finder icon, derived from LOGOS/main_logo.png by scripts/derive-brand.mjs. Without
+  # it electron-builder ships Electron's own icon ("default Electron icon is used").
+  icon: build/icon.icns
+  # Apple silicon only (owner decision, 2026-10-14: the first public beta is Apple silicon only).
+  # The x64 half had never once run, so building it shipped a binary nobody had seen work.
+  target:
+    - target: dmg
+      arch: [arm64]
+    - target: zip
+      arch: [arm64]
+  darkModeSupport: true
+  # The app talks to a phone on the local network and nothing else. `NSLocalNetworkUsageDescription`
+  # is what macOS shows in the permission prompt the first time it does, and an empty prompt is the
+  # sort of thing people deny.
+  extendInfo:
+    NSLocalNetworkUsageDescription: >-
+      Sidekick connects to your phone on this network. Nothing leaves your local network and
+      there is no server involved.
+    # Save to Mac and every pull write into ~/Downloads/Sidekick by default, and macOS asks before an app
+    # writes there. Denying it is answered in the pane (`prepareReceiveFolder`), not by a silent reset.
+    NSDownloadsFolderUsageDescription: >-
+      Sidekick saves the photos, videos and files you copy from your phone into your Downloads folder.
+    LSMinimumSystemVersion: '11.0'
+    # S8 (defect 186): files this app creates are quarantined **by macOS** — Apple's documented key, so a
+    # file pulled or shared from the phone is assessed by Gatekeeper when opened as an app or script.
+    # Quarantine is not a scan and makes no file safe. MEASURED 2026-10-07 (isolated harness packaged through
+    # this file's own afterPack, macOS 26.6.1, ad-hoc signed): every file the app wrote was quarantined —
+    # nested folders, direct exec and LaunchServices launch alike — **including the app's own profile**, and
+    # `LSFileQuarantineExcludedPathPatterns` was ignored in all three spellings tried (`~/…/*`, `~/…` and an
+    # absolute `/*`), so it is not set here. Relaunching over a fully quarantined profile worked (3 of 3).
+    # `src/main/quarantine.ts` reports every received file's attribute. docs/evidence/s5-s8-isolated-build-2026-10-07/.
+    LSFileQuarantineEnabled: true
+
+  # ---- Signing. Blank on purpose; see the header. ------------------------------------------------
+  #
+  # `identity: null` stops electron-builder picking up whatever certificate is in the login keychain.
+  #
+  # **It does not produce an unsigned build, and the original wording here was wrong twice.** It was
+  # measured on 2026-09-03: with `identity: null` the packaged app had no `Contents/_CodeSignature`
+  # at all and every nested component kept its upstream `Electron*` identifier, so the bundle carried
+  # a seal describing an app that no longer existed. Gatekeeper answered with an ERROR rather than a
+  # verdict. The second wrong claim was that ad-hoc is "worse than unsigned": a properly ad-hoc-signed
+  # copy of this same app assesses as `rejected`, which is bypassable, where the shipped one is
+  # unassessable, which is not. See docs/phase-9-distribution-audit.md D12.
+  #
+  # `identity: "-"` is NOT the fix: electron-builder 25.1.8 reads "-" as a keychain identity name and
+  # logs "skipped macOS application code signing". The ad-hoc signing is done by the afterPack hook
+  # below, which signs inside-out and fails the build if the result does not verify.
+  #
+  # The day there is an account:
+  #   1. `identity: "Developer ID Application: NAME (TEAMID)"`  (or delete the line and let
+  #      electron-builder discover it)
+  #   2. `notarize: true` below, with the credentials in the environment — never in this file
+  #   3. hardenedRuntime is already true and the entitlements file already exists, so nothing else
+  #      changes
+  identity: null
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+
+  # ---- Notarization. Off, and configured. -------------------------------------------------------
+  #
+  # electron-builder reads APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and APPLE_TEAM_ID from the
+  # environment. They are named here so it is obvious what has to exist, and they are **not** given
+  # values — a credential in a checked-in file is a credential in git history.
+  #
+  #   export APPLE_ID="you@example.com"
+  #   export APPLE_APP_SPECIFIC_PASSWORD="xxxx-xxxx-xxxx-xxxx"   # appleid.apple.com, not the password
+  #   export APPLE_TEAM_ID="XXXXXXXXXX"
+  #
+  # Then set `notarize: { teamId: "${env.APPLE_TEAM_ID}" }` — or simply `true` — and rebuild.
+  # Notarization uploads the app to Apple. That is an outbound transfer of the whole binary and it
+  # is why this stays false until somebody decides to do it.
+  notarize: false
+
+# Ad-hoc signs the packaged app inside-out. See build/adhoc-sign.mjs for what this buys ($0,
+# error -> rejected) and what it does not (notarization, and therefore the warning dialog).
+afterPack: build/adhoc-sign.mjs
+
+dmg:
+  # The two-icon layout everybody recognises: the app on the left, /Applications on the right.
+  contents:
+    - x: 140
+      y: 190
+      type: file
+    - x: 400
+      y: 190
+      type: link
+      path: /Applications
+  window:
+    width: 540
+    height: 380
+
+# Never. Not a placeholder — an explicit refusal, on the target that would otherwise upload to a
+# GitHub release on a tagged build.
+publish: null

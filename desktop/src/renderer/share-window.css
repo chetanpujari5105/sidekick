@@ -1,0 +1,391 @@
+/*
+ * The receive window — docs/feature-a-receive-window.md. Its own sheet, loaded after tokens.css and
+ * nothing else: every colour, radius, type role and duration here is a token, so the window follows
+ * the theme, reduced motion and reduced transparency from the blocks in tokens.css. Every selector
+ * carries the `sw-` prefix; none of them exists in another sheet.
+ *
+ * The surface is the chrome layer (`--elev-1`, the one translucent layer the design allows) over
+ * AppKit's own vibrancy — "no glass on glass": nothing inside it is translucent again.
+ */
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+.sw-body {
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+.sw-body {
+  font: var(--text-body-size);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+.sw {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-4) var(--space-6) var(--space-6);
+  background: var(--elev-1);
+  animation: sw-in var(--dur-float) var(--ease-float);
+}
+
+@keyframes sw-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The strip along the top is the handle the window is moved by; the close button is not. */
+.sw-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 24px;
+  -webkit-app-region: drag;
+}
+
+.sw-app {
+  font: var(--text-micro);
+  letter-spacing: var(--tracking-group);
+  text-transform: uppercase;
+  color: var(--text-meta);
+}
+
+.sw-close {
+  -webkit-app-region: no-drag;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-meta);
+  transition: background var(--dur-state) var(--ease), color var(--dur-state) var(--ease);
+}
+
+.sw-close:hover {
+  background: var(--control);
+  color: var(--text-primary);
+}
+
+.sw-file {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: center;
+  margin-top: var(--space-3);
+}
+
+/* A type glyph, never a picture: there is no preview before a verified save. */
+.sw-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-media);
+  background: var(--control);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  color: var(--text-body);
+}
+
+.sw-text {
+  min-width: 0;
+}
+
+.sw-eyebrow {
+  margin: 0;
+  font: var(--text-caption);
+  letter-spacing: var(--tracking-caption);
+  color: var(--text-body);
+}
+
+.sw-title {
+  margin: 2px 0 0;
+  font: var(--text-section);
+  letter-spacing: var(--tracking-section);
+  color: var(--text-primary);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.sw-meta {
+  margin: 2px 0 0;
+  font: var(--text-caption);
+  color: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A picture of the saved, verified file — only ever that. */
+.sw-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: var(--radius-media);
+}
+
+/*
+ * Receiver-measured progress. Lime is allowed on a healthy transfer fill (handoff §2). The fill moves
+ * by `transform: scaleX` (handoff §8) on the standard curve; the
+ * reduced-motion block in tokens.css makes it jump to the value.
+ */
+.sw-progress {
+  margin-top: var(--space-5);
+}
+
+.sw-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--control);
+  overflow: hidden;
+}
+
+.sw-fill {
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform var(--dur-state) var(--ease);
+}
+
+/* Before the phone starts there is no measured value, so there is no fill at all — not a guess. */
+.sw-progress[data-indeterminate='true'] .sw-fill {
+  visibility: hidden;
+}
+
+.sw-progress-label {
+  margin: var(--space-2) 0 0;
+  font: var(--text-caption);
+  color: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.sw-place {
+  display: flex;
+  gap: var(--space-3);
+  margin: var(--space-5) 0 0;
+  font: var(--text-caption);
+}
+
+.sw-place dt {
+  flex: none;
+  color: var(--text-meta);
+}
+
+.sw-place dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--text-body);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sw-detail p {
+  margin: var(--space-2) 0 0;
+  font: var(--text-caption);
+  color: var(--text-body);
+}
+
+.sw-detail:not(:empty) {
+  margin-top: var(--space-2);
+}
+
+.sw-note {
+  margin: var(--space-3) 0 0;
+  font: var(--text-caption);
+  color: var(--warning);
+}
+
+/* Tone is carried by the eyebrow's words and colour only — amber for a limitation, red for a failure. */
+.sw[data-tone='warning'] .sw-eyebrow {
+  color: var(--warning);
+}
+
+.sw[data-tone='danger'] .sw-eyebrow {
+  color: var(--destructive);
+}
+
+/* Saved: the words, plus the one small ready dot lime is allowed to be (handoff §2). */
+.sw[data-tone='success'] .sw-eyebrow {
+  color: var(--text-primary);
+}
+
+.sw[data-tone='success'] .sw-eyebrow::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  vertical-align: 1px;
+}
+
+.sw-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.sw-button {
+  min-height: 32px;
+  padding: 0 var(--space-6);
+  border-radius: var(--radius-control);
+  background: var(--control);
+  border: 1px solid var(--hairline);
+  color: var(--text-on-control);
+  font: var(--text-control);
+  transition: background var(--dur-state) var(--ease), border-color var(--dur-state) var(--ease),
+    scale var(--dur-release) var(--ease);
+}
+
+.sw-button:hover:not(:disabled) {
+  background: var(--elev-3);
+  border-color: var(--hairline-hover);
+}
+
+.sw-button:active:not(:disabled) {
+  scale: var(--press-scale);
+  transition-duration: var(--dur-press);
+}
+
+.sw-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-on-fill);
+  font-weight: 600;
+}
+
+.sw-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+/* Disabled is the control colour, never a faded lime (handoff §2). */
+.sw-button:disabled {
+  background: var(--control);
+  border-color: var(--hairline);
+  color: var(--text-disabled);
+}
+
+.sw-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The one-file layout's wrapper: the same flex column its children were in before it existed. */
+.sw-one {
+  display: flex;
+  flex-direction: column;
+}
+
+/*
+ * Version 3 only (PROPOSED; reachable only at a negotiated share.file 3, which nothing advertises):
+ * the same window listing one card per offer. The window's height follows its content up to the
+ * main process's 560 px clamp; past that the list scrolls inside the window rather than being cut.
+ *
+ * `border-box`, or the padding is added on top of the cap and the page draws 24 px taller than any
+ * window it can be in. `100vh`, because on a short work area the main process makes the window
+ * shorter than 560 and the page must fit what it actually got: `body` does not scroll, so anything
+ * below the window's edge would be unreachable. The page asks for its uncapped height separately
+ * (`shareWinWantedHeight`), so capping it here never stops the window growing.
+ */
+.sw:has(.sw-queue:not([hidden])) {
+  box-sizing: border-box;
+  max-height: min(560px, 100vh);
+}
+
+/* Shown only when another card on the list has the same file name: which one this is. */
+.sw-card .sw-arrival {
+  margin: 2px 0 0;
+  font: var(--text-caption);
+  color: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * The list's scrolling edge sits in the window's own right padding (`--space-6`, the `.sw` inset), so
+ * macOS's overlay scrollbar is drawn in that gutter — never over the right edge of a card's buttons,
+ * where it took the last 8 px of Accept's clicks. The cards keep their width: the margin and the
+ * padding cancel.
+ */
+.sw-queue {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: var(--space-3) calc(-1 * var(--space-6)) 0 0;
+  padding: 0 var(--space-6) 0 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.sw-card {
+  padding: var(--space-5) 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.sw-card:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.sw-card .sw-file {
+  grid-template-columns: 44px minmax(0, 1fr);
+  margin-top: 0;
+}
+
+.sw-card .sw-tile {
+  width: 44px;
+  height: 44px;
+}
+
+.sw-card .sw-actions {
+  margin-top: var(--space-4);
+}
+
+.sw-card[data-tone='warning'] .sw-eyebrow {
+  color: var(--warning);
+}
+
+.sw-card[data-tone='danger'] .sw-eyebrow {
+  color: var(--destructive);
+}
+
+.sw-card[data-tone='success'] .sw-eyebrow {
+  color: var(--text-primary);
+}
+
+/* F4: below the list, outside its scroller, so a waiting file out of view is always announced on screen. */
+.sw-more {
+  align-self: center;
+  flex: 0 0 auto;
+  margin-top: var(--space-3);
+}
+
+/* A reserved, empty slot: it keeps its height so the list never moves, and is neither seen, tabbed to nor read. */
+.sw-more[data-empty='true'] {
+  visibility: hidden;
+}

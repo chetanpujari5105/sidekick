@@ -1,0 +1,1922 @@
+/*
+ * The app shell: window ground, sidebar, nav pill, status island, page header, palette, toast,
+ * connected-device strip.
+ *
+ * Loaded after tokens.css and before styles.css. The split is by *scope*: everything here repeats on
+ * every screen, everything in styles.css lives inside one. If you add a fourth sheet, add it to
+ * scripts/copy-assets.mjs.
+ *
+ * **Rebuilt 2026-09-19 against the approved Sidekick Figma file** — the shell of every frame on
+ * Page 1 (Overview / Connected `6:2` is the reference) and the component library on the Design
+ * System page: Nav row `28:915`, Status pill `28:932`, Buttons `28:956` / `28:970`, Brand `61:24256`.
+ * Where a frame and a component disagree, the component wins (owner's decision 1). Departures are
+ * in docs/design-departures.md, rows D13–D19.
+ */
+
+/* ---- The window ------------------------------------------------------------------------------
+ * The window's corner radius and shadow are macOS's own; the app-window fills the frame.
+ */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  /* FIGMA Material: the ground is flat and opaque. There is no ambient field and no gradient. */
+  background: var(--canvas);
+  color: var(--text-primary);
+  font: var(--text-body-size);
+  -webkit-font-smoothing: antialiased;
+}
+
+* { box-sizing: border-box; }
+
+/*
+ * `hidden` must win. `.palette-backdrop { display: flex }` once beat the UA's `[hidden]` at equal
+ * specificity and drew the palette over every screen with `el.hidden === true`. Every "is it on
+ * screen" decision in the shell is `el.hidden`, so the property has the last word.
+ */
+[hidden] { display: none !important; }
+
+/*
+ * `overflow: clip`, not `hidden`: `hidden` still makes a scroll port that a `scrollIntoView` can move
+ * with no scrollbar to undo it — measured once at `.app-window { scrollTop: 199.5 }`. There is exactly
+ * one scroller on this window by design, `#page`.
+ */
+.app-window {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: clip;
+  background: var(--canvas);
+}
+
+/* ---- Status island ---------------------------------------------------------------------------
+ * The Status pill component (`28:932`), set in the title-bar band and centred on the window, level
+ * with the real traffic lights (their centre is y=20). The Figma frames draw no island; it is kept
+ * because it is the window's live region, and restyled as the pill so it speaks the same visual
+ * language as every other state in the app. Departure D14.
+ *
+ * Its tone is the dot's `data-state`, read through `:has()` so the pill, the dot and the words are
+ * painted from one attribute — the one-writer rule defect 96 established.
+ */
+.status-island {
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 11px 0 9px;
+  border-radius: var(--radius-pill);
+  background: var(--unknown-fill);
+  border: 1px solid var(--unknown-border);
+  color: var(--unknown);
+  /* Chrome, so translucent: the island floats over the title-bar band, not over content. */
+  -webkit-backdrop-filter: blur(30px) saturate(1.4);
+  backdrop-filter: blur(30px) saturate(1.4);
+  transition: background-color var(--dur-state) var(--ease), border-color var(--dur-state) var(--ease),
+    color var(--dur-state) var(--ease);
+  /* A drag handle, like the rest of the title-bar band. */
+  -webkit-app-region: drag;
+}
+
+.status-island:has(.island-dot[data-state='live']) {
+  background: var(--accent-tint);
+  border-color: var(--accent-border);
+  /* FIGMA Status pill / Connected: the text is the lime itself. `--live` is lime in dark and the
+     olive text value in light, which is the pair this needs. */
+  color: var(--live);
+}
+.status-island:has(.island-dot[data-state='down']) {
+  background: var(--destructive-fill);
+  border-color: var(--destructive-border);
+  color: var(--destructive);
+}
+
+.island-text {
+  font: var(--text-caption);
+  letter-spacing: var(--tracking-caption);
+  color: inherit;
+  white-space: nowrap;
+  /* The tone-change fade-in: `.is-arriving` for one frame only when the tone changes, never on a
+     latency tick. `.motion-fade` in the markup keeps it under reduced motion. */
+  transition: opacity var(--dur-state) var(--ease);
+}
+.island-text.is-arriving { opacity: 0; transition: none; }
+
+/* ---- State dots ------------------------------------------------------------------------------
+ * One rule for every live/working/down dot — island, sidebar card, device strip, hero. The colour
+ * is the dot's `data-state`, never a class per site.
+ *
+ * FIGMA: connected is lime, connecting is grey (`--unknown`), disconnected is red. `working` maps
+ * to the grey — the link is dialling, which is unknown rather than a warning.
+ */
+.state-dot,
+/*
+ * Link health on a live island (docs/protocol.md → Heartbeat → Link health). `optimal` and `good`
+ * are the live pill unchanged; `high` and `unstable` take the warning and destructive roles the
+ * rest of the app already gives to degraded and failed. The dot and the pill change together.
+ */
+.status-island:has(.island-dot[data-state='live'][data-quality='high']) {
+  background: var(--warning-fill);
+  border-color: var(--warning-border);
+  color: var(--warning);
+}
+.status-island:has(.island-dot[data-state='live'][data-quality='unstable']) {
+  background: var(--destructive-fill);
+  border-color: var(--destructive-border);
+  color: var(--destructive);
+}
+
+.island-dot {
+  position: relative;
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--unknown);
+  transition: background-color var(--dur-state) var(--ease);
+}
+
+.state-dot[data-state='live'],
+.island-dot[data-state='live'] { background: var(--live); }
+.state-dot[data-state='working'],
+.island-dot[data-state='working'] { background: var(--unknown); }
+.state-dot[data-state='down'],
+.island-dot[data-state='down'] { background: var(--destructive); }
+.island-dot[data-state='live'][data-quality='high'] { background: var(--warning); }
+.island-dot[data-state='live'][data-quality='unstable'] { background: var(--destructive); }
+
+/*
+ * One 600ms halo as a dot **enters** live, then still (departure N-M4, and Figma's motion board:
+ * "One 600ms halo on the dot as it enters connected, then still. Never a loop."). The `::after`
+ * exists only while `data-state='live'`, so re-setting the same value cannot replay it.
+ */
+@keyframes halo {
+  from { opacity: 0.6; transform: scale(1); }
+  to { opacity: 0; transform: scale(2.4); }
+}
+
+.state-dot[data-state='live']::after,
+.island-dot[data-state='live']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--live);
+  opacity: 0;
+  animation: halo var(--dur-ring) var(--ease) 1 both;
+}
+
+/* ---- Layout ----------------------------------------------------------------------------------- */
+.app-body {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  height: 100%;
+}
+
+/* ---- Sidebar (232px) ---------------------------------------------------------------------------
+ * FIGMA: 232 wide, `--chrome` #0F0F0F, translucent with blur(30) saturate(1.4) — the one layer the
+ * Material board allows to be glass. A single hairline on the right edge, no inset highlights.
+ */
+.sidebar {
+  position: relative;
+  /* Figma's 232, with the hairline drawn as an inset shadow rather than a border. A border sits
+     inside a border-box width, which made every nav row 203 against the component's 204; widening
+     the sidebar to 233 to compensate then moved the whole content column to x=261 against 260. A
+     shadow takes no layout, so both numbers are the file's. */
+  width: 232px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  background: var(--elev-1);
+  -webkit-backdrop-filter: blur(30px) saturate(1.4);
+  backdrop-filter: blur(30px) saturate(1.4);
+  box-shadow: inset -1px 0 0 var(--hairline);
+}
+
+/* Reserved for the real macOS traffic lights (main.ts positions them at y=20). A drag handle. */
+.traffic-row {
+  height: 40px;
+  flex: none;
+  -webkit-app-region: drag;
+}
+
+/*
+ * The lockup, `61:24256`: the mask in a 65 × 30 box and the word 10px after it, 18/600. Lowered
+ * below the traffic lights (Figma draws it at y=18, where the real buttons sit) — departure D15.
+ */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* The stage is 6px taller than the 30px mask it holds, so the lockup's row grows with it. */
+  height: 36px;
+  margin: 3px 0 12px;                  /* handoff §13: 12px below the lockup, re-centred on 36 */
+  padding: 0 20px;
+  -webkit-app-region: drag;
+}
+
+/*
+ * The outlined mask stands on the sidebar with no stage, halo or tile (UX batch 2026-10-10). The
+ * stage and its breathing halo existed only to silhouette the un-outlined mask against a
+ * near-black sidebar (1.08:1); the outline does that now, in both themes, with no motion at all.
+ */
+/*
+ * Above the halo, and centred in the stage.
+ *
+ * The width is the artwork's own 57px rather than its 65px slot, and `object-position` is centre,
+ * so the stage wraps the mark instead of wrapping the mark's box. `.brand-mark` exists exactly
+ * once in the page and only ever inside the stage, so there is no second case to keep 65px for.
+ *
+ * **This was two blocks for a day and the browser kept the wrong one.** The stage pass wrote the
+ * 57px rule *above* the pre-existing 65px rule instead of editing it: equal specificity, later
+ * wins, and the mark rendered at 65px with `object-position: left center` — the artwork pinned
+ * left in its box with eight empty pixels on the right, showing the lime half of the halo through.
+ * The comment three lines up described the fix; `getComputedStyle` reported `width: 65px`.
+ *
+ * `stylesheets.test.ts` had a guard for a selector declared twice in one sheet and it passed,
+ * because its discriminator is **distance** — a re-declaration far from the original is dead, an
+ * adjacent one is a deliberate override you can read in one screen. Here proximity was the thing
+ * that hid it: inserted above, the pair reads as one commented block. That guard now also refuses
+ * a same-property contradiction at any distance.
+ */
+.brand-mark {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 30px;
+  object-fit: contain;
+  object-position: center;
+}
+
+.brand-name {
+  font-size: 18px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-card-title);
+  color: var(--text-primary);
+}
+
+.sidebar-group { padding: 0 14px 18px; }
+
+/* FIGMA Micro: 10/500 uppercase, +0.06em, `--text-meta`. The frame sets it at 600; the component
+   library's Micro role is 500, and the component wins. */
+.group-header {
+  font: var(--text-micro);
+  letter-spacing: var(--tracking-group);
+  text-transform: uppercase;
+  color: var(--text-meta);
+  padding: 0 6px 6px;
+}
+
+/*
+ * The device card, from frame `6:2`: 204 wide, r12, a card-coloured fill, a 30 × 30 r8 tile, the
+ * name 12/600 and a status line. The Figma file has no component for it, so the frame is the spec.
+ */
+.device-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 51px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--hairline);
+}
+
+.device-icon {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 8px;
+  background: rgba(var(--overlay-rgb), 0.06);
+  color: var(--text-body);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.device-lines { min-width: 0; }
+
+.device-name {
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.device-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  line-height: 13px;
+  font-size: 11px;
+  color: var(--text-body);
+}
+
+.device-battery { color: var(--text-meta); }
+
+/* ---- Nav and the pill ------------------------------------------------------------------------- */
+.nav {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 14px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--overlay-rgb), 0.14) transparent;
+}
+
+/* MENU sits on a 22px line; SYSTEM gets 12px more above it, as the frame spaces the two groups. */
+.nav .group-header { height: 22px; padding-top: 6px; padding-bottom: 4px; }
+.nav .group-header.system { height: 34px; padding-top: 18px; }
+
+/*
+ * The selection, as one absolutely positioned element that moves between rows. The handoff's
+ * "nav pill slides 200ms" was removed on 2026-11-12 (UI polish plan D2): it ran on every route
+ * change, ⌘1…⌘0 included, and the owner's rule is that nothing people do many times a day animates.
+ * It now jumps to the row; only its colour changes over time. FIGMA Nav row / Active: lime at 14%, radius 10, **no border and no
+ * glow**. Its Y comes from the target row's live `offsetTop` (shell.ts), never from a pitch.
+ */
+.nav-pill {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 0;
+  height: 36px;
+  border-radius: var(--radius-control);
+  background: var(--accent-tint-selected);
+  transition: background var(--dur-state) var(--ease);
+  pointer-events: none;
+}
+
+/* Nothing to point at before the first measurement, so no pill — one parked at y=0 would claim
+   Overview is selected a frame before it is. */
+.nav-pill[hidden] { display: none; }
+/* An unbuilt pane's row does not take the accent — the lime says a feature works (handoff §11). */
+.nav-pill[data-unbuilt='true'] { background: rgba(var(--overlay-rgb), 0.06); }
+
+/*
+ * FIGMA Nav row: 204 × 36, radius 10, padding 0 10, gap 10, a 16px glyph and a 13.5 label.
+ * Default: `--text-body`, Regular. Hover: white at 5% and `--text-primary`. Active: the pill behind,
+ * Medium, `--text-primary`, and a **lime glyph** — the one place lime touches an icon.
+ */
+.nav-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  border-radius: var(--radius-control);
+  color: var(--text-body);
+  font: 400 13.5px/20px var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: color var(--dur-state) var(--ease), background-color var(--dur-state) var(--ease),
+    scale var(--dur-release) var(--ease);
+}
+
+.nav-row svg { flex: none; color: var(--text-body); transition: color var(--dur-state) var(--ease); }
+
+/*
+ * U2 (audit 2026-10-06): at short window heights the twelve rows did not fit their scroll port, so
+ * the last row (Settings) sat half-clipped against the account footer with nothing saying the list
+ * scrolls — 502 px of rows in a 468 px port at the minimum 700 px window, 435 px at View → Zoom In
+ * on an 800 px window. 30 px rows (still above the 24 px minimum target) bring the rows to 430 px, so
+ * both fit (and 28 px below 680 px of viewport, for View → Zoom In). The pill reads each row's live
+ * `offsetTop`, so only its height has to follow. Below about 600 px of viewport the port still
+ * scrolls, as a native scroll port.
+ */
+@media (max-height: 740px) {
+  .nav-row,
+  .nav-pill { height: 30px; }
+  /* styles.css's base `button` floor (32px) would otherwise hold the row at 32 whatever its height. */
+  .nav-row { min-height: 0; }
+}
+/* View → Zoom In on an 800 px window leaves a 666 px viewport and a 435 px port: 28 px rows (406 px). */
+@media (max-height: 680px) {
+  .nav-row,
+  .nav-pill { height: 28px; }
+  /* styles.css's base `button` floor (32px) would otherwise hold the row at 32 whatever its height. */
+  .nav-row { min-height: 0; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nav-row:hover { color: var(--text-primary); background: var(--nav-hover); border-color: transparent; }
+  .nav-row:hover svg { color: var(--text-primary); }
+}
+.nav-row[aria-current='page'] { color: var(--text-primary); font-weight: 500; }
+.nav-row[aria-current='page'] svg { color: var(--nav-active-glyph); }
+/* The pill is the active row's fill; a hover fill on top of it would double it. */
+.nav-row[aria-current='page']:hover { background: transparent; }
+.nav-row:focus-visible { outline-offset: -2px; }
+
+.nav-label { flex: 1; min-width: 0; }
+
+/* The notification badge — a neutral count, mono because it changes (frame `6:2`). */
+.nav-badge {
+  flex: none;
+  min-width: 22px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  text-align: center;
+  color: var(--text-body);
+  background: rgba(var(--overlay-rgb), 0.08);
+  border-radius: var(--radius-pill);
+  padding: 0 6px;
+}
+
+/*
+ * FIGMA Nav row / Unavailable: `--text-disabled` and the words "not built" at the right — never a
+ * greyed row alone. The accessible half is the "not built yet" suffix shell.ts puts in aria-label.
+ * An unbuilt pane's row never takes the accent, even while it is the current page (departure 11).
+ */
+.nav-row.unbuilt { color: var(--text-disabled); }
+.nav-row.unbuilt svg { color: var(--text-disabled); }
+.nav-row.unbuilt::after {
+  content: 'not built';
+  flex: none;
+  font: var(--text-micro);
+  color: var(--text-disabled);
+}
+.nav-row.unbuilt[aria-current='page'] svg { color: var(--text-body); }
+@media (hover: hover) and (pointer: fine) {
+  .nav-row.unbuilt:hover { color: var(--text-body); }
+}
+
+.nav-spacer { height: 14px; }
+
+/* ---- Sidebar footer — this Mac ------------------------------------------------------------------ */
+.sidebar-footer {
+  flex: none;
+  padding: 10px 14px 16px;
+}
+
+.account-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 12px;
+}
+
+.avatar {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--avatar);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-body);
+}
+
+.account-lines { min-width: 0; flex: 1; }
+.account-name {
+  font-size: 12.5px;
+  line-height: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.account-sub {
+  margin-top: 1px;
+  font-size: 11px;
+  line-height: 13px;
+  color: var(--text-meta);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- Main region ------------------------------------------------------------------------------ */
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/*
+ * FIGMA header: x=28, y=32, the Display title over one body line, and two controls at the right.
+ * The top 32px is the title-bar band the island sits in, and a drag handle.
+ */
+.page-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 32px var(--space-gutter) 18px;
+  -webkit-app-region: drag;
+}
+
+.page-head-text { min-width: 0; }
+
+.page-title {
+  margin: 0;
+  font: var(--text-page-title);
+  letter-spacing: var(--tracking-title);
+  color: var(--text-primary);
+}
+
+.page-sub {
+  margin: 6px 0 0;
+  font: var(--text-body-size);
+  color: var(--text-body);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  padding-top: 6px;
+  /* Buttons inside a drag region are not clickable unless they opt back out. */
+  -webkit-app-region: no-drag;
+}
+
+/*
+ * FIGMA header controls (`Button / Search ⌘K`, `Button / Device settings`): 32 tall, radius 10, the
+ * control fill with an 8% hairline, 12.5/500 `--text-body`, a 14px glyph in `--text-meta` 13px in.
+ * The frame fills them with #161821; the palette's `--control` is used instead (decision 1).
+ */
+.toolbar-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 14px 0 13px;
+  border-radius: var(--radius-control);
+  background: var(--control);
+  border: 1px solid var(--hairline);
+  color: var(--text-body);
+  font: 500 12.5px/15px var(--font-ui);
+  cursor: pointer;
+  transition: background-color var(--dur-state) var(--ease), border-color var(--dur-state) var(--ease),
+    color var(--dur-state) var(--ease), scale var(--dur-release) var(--ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .toolbar-button:hover {
+    background: var(--button-secondary-hover);
+    border-color: var(--hairline-hover);
+    color: var(--text-primary);
+  }
+}
+.toolbar-button:active {
+  background: var(--button-secondary-pressed);
+  scale: var(--press-scale);
+  transition-duration: var(--dur-press);
+}
+.toolbar-button .tb-key { margin-left: 10px; font-size: 11px; line-height: 13px; color: var(--text-meta); }
+.tb-icon { display: flex; flex: none; color: var(--text-meta); }
+.tb-icon.accent { color: var(--accent-text); }
+
+/* The Floating window button is a Mirror-screen control. */
+.mirror-only { display: none; }
+.app-window[data-screen='mirror'] .mirror-only { display: flex; }
+
+.float-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--live);
+}
+
+/* ---- The scrolling page ----------------------------------------------------------------------- */
+/* A column, so a screen that owns its own scrolling can fill what is left after the page head.
+   Every other screen is `flex: 0 0 auto`, which is the block behaviour it already had. */
+.page {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  /* Content starts at y = 140 in every Figma frame (the handoff's Overview hero sits at 28,140); the
+     head is 112, so the page carries the 28px between them. It was 0 before 2026-09-19. */
+  padding: var(--space-11) var(--space-gutter) var(--space-gutter);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--overlay-rgb), 0.14) transparent;
+}
+
+/* No entrance on a route change (UI polish plan D1, 2026-11-12). The FIGMA spec's 140 ms fade ran on
+   every pane change, the most frequent thing anyone does here; the pane now appears at once. */
+
+.screen[hidden] { display: none; }
+
+/* ---- Connected-device strip ------------------------------------------------------------------- */
+
+/* ---- Toast -------------------------------------------------------------------------------------- */
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, 6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* Bottom-centre. With the dock gone it sits 24px off the window's foot. Chrome, so translucent. */
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  -webkit-backdrop-filter: blur(30px) saturate(1.4);
+  backdrop-filter: blur(30px) saturate(1.4);
+  border: 1px solid var(--hairline-hover);
+  box-shadow: var(--shadow-panel);
+  animation: toast-in var(--dur-float) var(--ease) both;
+}
+
+.toast-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--live); }
+.toast-text { font-size: 12.5px; color: var(--text-primary); }
+
+/* ---- Incoming files (the receive card, renderer/shareReceive.ts) ------------------------------
+ * Bottom-right, above the toast's layer, one card per offer. Chrome, so translucent like the toast.
+ * The arrival fade is an animation, so the global reduced-motion block reduces it to an instant.
+ */
+@keyframes share-card-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.share-tray {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  z-index: 56;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(360px, calc(100% - 48px));
+  max-height: calc(100% - 48px);
+  overflow-y: auto;
+}
+.share-tray[hidden] { display: none; }
+
+.share-card {
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
+  -webkit-backdrop-filter: blur(30px) saturate(1.4);
+  backdrop-filter: blur(30px) saturate(1.4);
+  border: 1px solid var(--hairline-hover);
+  box-shadow: var(--shadow-panel);
+  animation: share-card-in var(--dur-float) var(--ease) both;
+}
+.share-card-title {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.share-card-headline { margin: 0 0 6px; font-size: 12.5px; color: var(--text-primary); }
+.share-card[data-tone="warning"] .share-card-headline { color: var(--warning); }
+.share-card[data-tone="danger"] .share-card-headline { color: var(--destructive); }
+.share-card-detail p { margin: 0 0 4px; font-size: 12px; color: var(--text-body); }
+.share-card-rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.share-card-rows dt { color: var(--text-meta); }
+.share-card-rows dd { margin: 0; color: var(--text-body); overflow-wrap: anywhere; }
+.share-card-note { margin: 8px 0 0; font-size: 12px; color: var(--warning); }
+.share-card-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.share-card-actions [hidden] { display: none; }
+
+/* ---- ⌘K palette ----------------------------------------------------------------------------------
+ * Opens in one frame (FIGMA motion: "Command palette — no animation"; departure N-M8). Chrome, so
+ * the panel is the one translucent overlay; rows are the list-row vocabulary.
+ */
+.palette-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  background: var(--scrim);
+  display: flex;
+  justify-content: center;
+  padding-top: 120px;
+}
+
+.palette {
+  width: 560px;
+  height: fit-content;
+  max-height: calc(100% - 160px);
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: var(--surface-palette);
+  -webkit-backdrop-filter: blur(30px) saturate(1.4);
+  backdrop-filter: blur(30px) saturate(1.4);
+  border: 1px solid var(--hairline-hover);
+  box-shadow: var(--shadow-palette);
+}
+
+.palette-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--hairline);
+  flex: none;
+}
+
+.palette-icon { display: flex; flex: none; color: var(--text-meta); }
+
+/* `.palette` in front for specificity: styles.css's `input[type='text']` (0,1,1) loads later and
+   drew a boxed control inside the field at equal weight. The field is the box; the input is bare. */
+.palette .palette-field input {
+  flex: 1;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  outline: none;
+  color: var(--text-primary);
+  font: 400 15px/24px var(--font-ui);
+}
+
+.palette-esc { font-size: 11px; color: var(--text-meta); }
+
+.palette-results {
+  padding: 8px;
+  max-height: 300px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--overlay-rgb), 0.14) transparent;
+}
+
+.palette-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-primary);
+  font: 400 13.5px/20px var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The keyboard selection takes the same lime tint as the active nav row: one selection vocabulary. */
+.palette-row[aria-selected='true'] { background: var(--accent-tint-selected); }
+@media (hover: hover) and (pointer: fine) {
+  .palette-row:hover { background: var(--nav-hover); }
+  .palette-row[aria-selected='true']:hover { background: var(--accent-tint-selected); }
+}
+
+/* A neutral glyph tile — features are told apart by glyph and label, never by colour (D2). */
+.palette-tile {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--control);
+  border: 1px solid var(--hairline);
+  color: var(--text-body);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.palette-row[aria-selected='true'] .palette-tile { color: var(--accent-mark); }
+
+.palette-label { flex: 1; min-width: 0; }
+.palette-group { font-size: 11.5px; color: var(--text-meta); }
+.palette-key { font-size: 11px; color: var(--text-meta); width: 40px; text-align: right; }
+
+/* An unbuilt destination says so in its group column — never dimmed alone. */
+.palette-row.unbuilt .palette-label { color: var(--text-body); }
+
+.palette-empty {
+  padding: 16px;
+  font-size: 13px;
+  color: var(--text-body);
+  text-align: center;
+}
+
+/* ---- State A: the unbuilt screen ---------------------------------------------------------------
+ * A centred, opaque card: an unwritten feature is a note, not a failure. Batch 5 rebuilds Camera's
+ * frame (`34:11064`) on the State block component; until then this carries it in the new palette.
+ */
+.unbuilt-host {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 420px;
+}
+
+.unbuilt-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 420px;
+  padding: 24px;
+  border-radius: var(--radius-card);
+  background: var(--card);
+  border: 1px solid var(--hairline);
+}
+
+.unbuilt-mark {
+  display: flex;
+  color: var(--text-meta);
+  margin-bottom: 16px;
+}
+
+/* Neutral, **not** `--warning`: an unwritten feature has not failed. */
+.unbuilt-tag {
+  font: var(--text-micro);
+  font-weight: 600;
+  letter-spacing: var(--tracking-group);
+  text-transform: uppercase;
+  color: var(--text-meta);
+}
+
+.unbuilt-headline {
+  margin: 8px 0 0;
+  font: var(--text-section);
+  letter-spacing: var(--tracking-section);
+  color: var(--text-primary);
+}
+
+.unbuilt-why {
+  margin: 8px 0 0;
+  font: var(--text-body-size);
+  color: var(--text-body);
+}
+
+/* The wire namespace that does not exist, as a machine handle. */
+.unbuilt-handle {
+  margin: 16px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+  align-self: stretch;
+  font-size: 11px;
+  color: var(--text-meta);
+}
+
+/* The one control an unbuilt screen may carry: a route to something that works (handoff §6 Camera).
+   Secondary, never the primary fill — the pane it sits on does not work, and lime would say it did. */
+.unbuilt-action {
+  margin-top: var(--space-8);
+  height: 36px;
+  border-radius: var(--radius-pill);
+}
+
+/* ---- Overview --------------------------------------------------------------------------------- */
+/*
+ * **The Sidekick Overview grid — frame `6:2`, handoff §6.** Two columns: the hero's 700 and the
+ * media remote's 428 at the demo size, with the Figma 24px between them. Four named regions, so no
+ * card places itself by column number and a region can be rearranged at the minimum width in one
+ * rule rather than in six:
+ *
+ *   hero    | remote        hero 300, remote 356 = hero + 16 + the 40px action row
+ *   pills   | remote
+ *   recent  | metrics       Recent activity against the two metric cards
+ *   recent  | security      …and Connection & security under them
+ *
+ * The left column is `minmax(0, 1fr)` so it is what gives when the window narrows; the right keeps
+ * the handoff's 428 until 1180px of content, where it steps to 380 (below).
+ */
+.overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 428px;
+  grid-template-areas:
+    'hero remote'
+    'pills remote'
+    'recent metrics'
+    'recent security';
+  grid-template-rows: auto auto auto 1fr;
+  column-gap: var(--space-10);
+  row-gap: var(--space-7);
+  align-items: start;
+}
+/* Toward the 1100px minimum window the right column would squeeze the hero to 360px. Below 1240 the
+   hero and Recent activity take the full width and the three right-hand cards pair up beneath the
+   hero instead — nothing is hidden, the pane scrolls. */
+@media (max-width: 1240px) {
+  .overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      'hero hero'
+      'pills pills'
+      'remote metrics'
+      'remote security'
+      'recent recent';
+    /* The remote spans two rows; the security row takes the slack so it sits 16px under the
+       metrics instead of the two rows splitting the remote's extra height. */
+    grid-template-rows: auto auto auto 1fr auto;
+  }
+}
+
+/*
+ * The hero: **the only hero treatment in the app** (handoff §6). A near-black ground, one radial
+ * lime bloom, grain at 4%, a 6% hairline, 20px corners. The bloom sits low on the right, away from
+ * the text, so `--text-primary` is always read on the near-black. `.card.primary.hero` because
+ * `.card.primary` in styles.css (0,2,0) loads later.
+ */
+.hero {
+  grid-area: hero;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  gap: var(--space-10);
+  min-height: 300px;
+  container: hero / inline-size;
+}
+.card.primary.hero {
+  padding: var(--space-9);
+  border-radius: var(--radius-hero);
+  border: 1px solid var(--hero-hairline);
+  box-shadow: none;
+  background:
+    radial-gradient(70% 90% at 92% 105%, var(--hero-grad-glow), transparent 70%),
+    linear-gradient(160deg, var(--hero-grad-1) 0%, var(--hero-grad-2) 60%, var(--hero-grad-3) 100%);
+}
+/* Grain, tiled, 4% — the one texture in the app, on this card only. */
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: screen;
+  opacity: 0.04;
+  pointer-events: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .hero::after { display: none; }
+}
+/* The bloom is lime, and lime is the connected state's alone: connecting, disconnected and unpaired
+   keep the near-black ground and nothing else (handoff §2 and §6). */
+.card.primary.hero:not([data-state='live']) {
+  background: linear-gradient(160deg, var(--hero-grad-1) 0%, var(--hero-grad-1) 100%);
+}
+
+
+/* ---- Quick actions: deleted 2026-09-16 ---------------------------------------------------------
+ *
+ * Its 8 tiles, 2 heading elements and 8 per-screen `.tint-*` rules were removed rather than hidden.
+ * It was a third route to screens the sidebar and the ⌘K palette already reach — five of the eight
+ * are in the dock as well — so it spent the hero's neighbouring column duplicating navigation that
+ * was never missing.
+ *
+ * The `.tint-<screen>` classes went with it because `drawQuickActions` was their only writer. The
+ * dock's tints survive on a different mechanism: `DOCK`'s own `tint` field, inline, which happens
+ * to use the same token set. A rule nothing constructs a class name for is the dead block
+ * `stylesheets.test.ts` exists to notice.
+ *
+ * **The media card took the slot, and its `grid-column` is in styles.css, not here** — where every
+ * other Overview column rule lives. One selector belongs to exactly one sheet, `.remote-card`
+ * already had a rule in that file, and splitting it would be resolved by load order, silently.
+ * `.device-status-card` is the existing precedent and carries the same note.
+ */
+
+/* ---- Recent activity ---------------------------------------------------------------------------
+   Rebuilt 2026-09-16 against a reference mockup. What was here was a 52px row of
+   `[time][26px dot][kind][detail]` — one line of text, a flat tinted square at 40% opacity, no
+   icon, no subtitle, no metadata and no way in. The card showed the newest five events and could
+   not say anything about any of them.
+
+   **One surface, and the rows are not cards.** The separators are hairlines on the row, not borders
+   around it — six bordered boxes inside a bordered card is the nesting the media card was rebuilt
+   to remove and the hero after it. */
+
+/*
+ * `.card.recent`, not `.recent`, and the compound selector is load-bearing.
+ *
+ * `.card { padding: var(--space-9) }` lives in **styles.css**, which loads *after* shell.css. At
+ * equal specificity the later sheet wins, so a bare `.recent { padding: … }` here would be
+ * overridden in silence — nothing errors, `tsc` is clean, the tests are green and the card just
+ * keeps its old 20px. That is the exact failure the one-selector-one-sheet rule exists for, met
+ * from the other side: the selectors differ, so `stylesheets.test.ts` cannot see it, and only the
+ * cascade knows. `.card.recent` is (0,2,0) and wins wherever it is declared.
+ */
+.card.recent {
+  grid-area: recent;
+  /*
+   * **20px, the shared card's own padding — reverted 2026-09-16 with the row height.**
+   *
+   * It was 32px, argued as *"a row grid this tall reads as cramped at 20"*, which was true of the
+   * 104px rows and is the tell: the padding was compensating for a row height that came from the
+   * superseded reference. The handoff's Recent activity section is `padding:20px` like every other
+   * panel on the pane, and at 52px rows that is what it reads as.
+   */
+  padding: var(--space-7) var(--space-9) var(--space-1);
+}
+
+/* ---- Header --------------------------------------------------------------------------------- */
+.recent-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-7);
+  padding-bottom: var(--space-4);
+  /* The divider under the heading, across the card. */
+  border-bottom: 1px solid var(--hairline);
+}
+.recent-heading { min-width: 0; }
+/*
+ * **15px, not 21px — departure O9, corrected 2026-09-16.**
+ *
+ * The handoff draws all three Overview card titles at `h3 15px/600/-0.015em`, and its type scale
+ * has one row for them: *Section + card title, 15–21px*. Slice 60 built this at 21px against the
+ * superseded reference, which put **two different sizes on one pane for one role** — `Device
+ * status` and `What this phone can do` at 15, this at 21 — and that inconsistency is the whole of
+ * the reported defect. `--text-section` is the same token `.card-title` reads, so the three cannot
+ * drift apart again by anyone editing one of them.
+ */
+.recent-title {
+  margin: 0;
+  font: var(--text-section);
+  letter-spacing: var(--tracking-section);
+  color: var(--text-primary);
+}
+.recent-sub {
+  margin: var(--space-1) 0 0;
+  font-size: 13px;
+  line-height: var(--leading-15);
+  color: var(--text-body);
+}
+.recent-all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  padding: var(--space-2) 0 var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--accent-text);
+  font: var(--text-control);
+  font-weight: 600;
+  cursor: pointer;
+}
+.recent-all:hover { color: var(--accent-mark); }
+/* The chevron is an <svg> appended in renderer.ts, like every glyph in this app; this only places
+   it. Drawing it in CSS would be geometry `icons.test.ts` cannot see. */
+.recent-all svg { flex: none; }
+
+/* ---- Rows ------------------------------------------------------------------------------------
+   Five tracks: time, tile, content, metadata, chevron. The time track is fixed so every row's
+   content starts on the same x — a `max-content` track would let "10m ago" and "4m ago" indent
+   their neighbours differently. */
+.recent-list { display: flex; flex-direction: column; }
+
+/*
+ * **52px, the handoff's row — departure O8, 2026-09-16.**
+ *
+ * The README specifies it exactly: *"52px rows — mono time, 26px tinted icon, description, and a
+ * right-aligned detail"*. This was built at **104px** with a 56px tile and a 62px time column
+ * against the superseded reference, which doubled the card to 626px and is the entire cause of the
+ * reported ~227px of dead space beside it: measured 2026-09-16, the left column ended at 1151px and
+ * the right at 924px, and the difference is five rows of 52px.
+ *
+ * **Every row is one line of grid now**, so the two-row container query that used to live at the
+ * foot of this block is gone — it cannot be expressed in 52px, and its whole job was to give a
+ * two-line subtitle somewhere to go inside a 104px row. The single-line grid handles narrow widths
+ * on its own: the description track is `minmax(0, 1fr)` and ellipses, which is what the handoff's
+ * own row does.
+ */
+.recent-row {
+  display: grid;
+  grid-template-columns: 44px 30px minmax(0, 1fr) auto 16px;
+  gap: var(--space-5);
+  align-items: center;
+  position: relative;
+  width: 100%;
+  /*
+   * 52px, not component 18's 48 — 2026-10-11. The two lines below were 14 + 12 px boxes touching
+   * (1.6 px of ink between the title's descenders and the detail's capitals, and the detail's own
+   * descenders cut 0.7 px by its 12 px box). They are 16 + 2 + 16 now, and the extra 8 px of block
+   * would otherwise come out of the clearance to the divider. Measured by `tile-centre-sweep.mjs`'s
+   * text-block check, which gates it. Single-line Activity rows keep 48.
+   */
+  min-height: 52px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-tile);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  /* `transform` and `opacity` for the arrival and the FLIP slide in overview.ts (N-M6); background for
+     the hover. A new event enters from 4px above, fading in, while the rows below slide down to make
+     room — rather than all of them teleporting a row lower. */
+  transition: background var(--dur-hover) var(--ease),
+    transform var(--dur-arrive) var(--ease),
+    opacity var(--dur-arrive) var(--ease),
+    scale var(--dur-release) var(--ease);
+}
+.recent-row.is-arriving { opacity: 0; transform: translateY(-4px); transition: none; }
+/*
+ * The separator is a pseudo-element, not `border-bottom`, because the row carries a radius for its
+ * hover — and a `border-bottom` on a rounded box **follows the corner**, so every hairline curved
+ * up at both ends. It looked like a deliberate flourish and was a side effect of a property that
+ * exists for something else entirely. Two jobs, two elements: the radius rounds the hover, and the
+ * line is drawn straight across the row's full width.
+ */
+.recent-row::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--hairline);
+}
+.recent-row:last-child::after { display: none; }
+/* Earned: every row routes to the Activity pane. The inset is what keeps a full-bleed hover from
+   fighting the hairlines above and below it. */
+.recent-row:hover { background: rgba(var(--overlay-rgb), 0.035); }
+.recent-row:focus-visible {
+  outline: 2px solid var(--accent-border);
+  outline-offset: -2px;
+}
+
+.recent-when {
+  font-size: 12px;
+  line-height: var(--leading-13);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-meta);
+  align-self: center;
+}
+
+/* The tonal tile. Full-strength tint at a low alpha behind a full-strength glyph — the previous
+   `opacity: 0.4` on the whole square is why the old dot read as grey furniture. */
+.recent-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Component 18's 30px badge at the control radius. The glyph inside is sized in `overview.ts`. */
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-control);
+  /*
+   * Neutral by default, toned by the **event** (D23): lime where the link came up, amber for a
+   * refusal, red for a real failure. It read a six-hue category table until 2026-09-20, which is
+   * the per-category colour D2 removed — it said which kind of thing happened, which the glyph and
+   * the words already say.
+   */
+  background: var(--control);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  color: var(--text-body);
+}
+.recent-tile[data-tone='connected'] { color: var(--accent-mark); }
+.recent-tile[data-tone='warning'] { color: var(--warning); }
+.recent-tile[data-tone='failure'] { color: var(--destructive); }
+
+/* 2px between the two line boxes: the title's descenders and the detail's capitals need air. */
+.recent-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/*
+ * The handoff's description is `13px / 450 / #e7e7ee` and there is **no second line** — its mock
+ * rows are one sentence each. Ours keeps a subtitle because `ActivityEvent.detail` is a real field
+ * carrying a real sentence (departure O8's note): a `Disconnected` row that dropped it would lose
+ * the only explanation the event has. Both lines sit in 16px boxes so `overflow: hidden` (the
+ * ellipsis) never cuts a descender — a 12px font in a 12px box did, on every g, p and y.
+ */
+.recent-text {
+  font-size: 13px;
+  font-weight: 450;
+  line-height: var(--leading-15);
+  color: var(--text-on-control);
+}
+.recent-detail {
+  font-size: 12px;
+  line-height: var(--leading-15);
+  color: var(--text-body);
+}
+/* Both lines truncate rather than wrapping the row taller than its neighbours. */
+.recent-text,
+.recent-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Right-hand metadata --------------------------------------------------------------------- */
+/*
+ * One row, right-aligned, capped — it was a column of two stacked items, which needs more than
+ * 52px. The cap keeps a long device name from squeezing the description to nothing; both children
+ * already ellipse.
+ */
+.recent-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-4);
+  /*
+   * **`min-width: max-content`, and finding out why took two measurements rather than one.**
+   *
+   * The `auto` track was collapsing under the `minmax(0, 1fr)` description beside it: at a 531px
+   * row the track came out **62px for text that needs 116**, so `Samsung SM-S938B` drew as `Sam…`
+   * with 300px of empty row to its right.
+   *
+   * The obvious cause is the `min-width: 0` that used to be here, and removing it changed
+   * **nothing** — re-measured, still 62. The real floor is one level in: `.recent-device span`
+   * carries `overflow: hidden` for its ellipsis, which makes *its* min-content zero, and a zero
+   * propagates up through the flex parent to the track. So the fix has to state the floor
+   * explicitly, and the cap has to move onto the span where the ellipsis already is — a
+   * `max-width` here would be overridden, because CSS resolves `min-width` over `max-width` and
+   * the two would have been fighting each other.
+   */
+  min-width: max-content;
+  /* Quieter than the title, deliberately: this is where the event happened, not what happened. */
+  font-size: 12px;
+  color: var(--text-body);
+}
+.recent-device { display: inline-flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.recent-device svg { flex: none; color: var(--text-meta); }
+.recent-device span {
+  /* The cap lives here, with the ellipsis, so `.recent-meta`'s `max-content` floor is already a
+     bounded number. 180px holds `Samsung SM-S938B` (116px measured) with room for a longer one. */
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recent-badge {
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--radius-control);
+  background: rgba(var(--overlay-rgb), 0.06);
+  border: 1px solid var(--hairline);
+  font-size: 12px;
+  color: var(--text-on-control);
+}
+.recent-chevron { color: var(--text-meta); flex: none; }
+
+.recent-empty { padding: var(--space-8) 0; font-size: 13px; line-height: 1.55; color: var(--text-body); }
+.recent-empty.is-problem { color: var(--warning); }
+
+/*
+ * **The container query that was here is gone, 2026-09-16, with the 104px row it existed for.**
+ *
+ * It stacked the metadata under the content below 700px of card width, and the whole point of that
+ * was to give a two-line subtitle room inside a tall row. A 52px row has no second line to move
+ * anything to, so the rule could not be rewritten — it had to go. The threshold arithmetic it
+ * carried is kept here because the reasoning still holds and someone will want it:
+ *
+ *   furniture  44 (time) + 26 (tile) + 16 (chevron) + 3x12 (gaps) = 122px
+ *   longest subtitle on this device, at 11.5px                    ~ 336px
+ *   widest metadata (a device name with its glyph)                ~ 150px
+ *
+ * So a fully side-by-side row wants ~608px, and this card measures 818px at 1920 and ~573px at
+ * 1440. Below that the description track is `minmax(0, 1fr)` and ellipses, and the metadata is
+ * capped at 45% — which is what the handoff's own single-line row does, and it degrades rather
+ * than clipping.
+ */
+
+/* ---- The footer strip -------------------------------------------------------------------------- */
+/* No `height: 100%`. It existed only to fill the stretched card, and with it went the reason
+   `.hero-phone` needed `align-self: flex-start` to defend its aspect ratio — that line stays
+   anyway, as the note beside it explains: `flex: none` still does not protect the cross axis, and
+   the next person to add a height here should not have to rediscover that. */
+/*
+ * The phone visual, 148 × 262 at the card's padding (handoff §6): a rounded device frame, a 17px
+ * screen, a speaker slit, a quiet camera cutout, a nav pill, and a wash from the app's own palette.
+ * **Device identity, not content** — it never shows a frame, a notification or album art.
+ *
+ * The wash follows `data-state` on the card: forest plus a low lime bloom when live, neutral grey
+ * with a quiet spinner while working, desaturated to 55% with a muted-red link-minus disc when
+ * down. Idle (no phone paired) is the neutral wash with nothing on it.
+ */
+.hero-phone {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  /* Centred so the narrow step's 210px phone stays on the column's centre; at 260 it fills the card. */
+  align-self: center;
+  width: 148px;
+  height: 260px;
+  padding: 5px;
+  border-radius: 24px;
+  background: var(--phone-frame);
+  border: 1px solid var(--hairline-hover);
+}
+.hero-phone-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 19px;
+  overflow: hidden;
+  background: linear-gradient(170deg, var(--brand-grad-1), var(--brand-grad-2) 60%, var(--brand-grad-3));
+  transition: opacity var(--dur-state) var(--ease), filter var(--dur-state) var(--ease);
+}
+.hero[data-state='live'] .hero-phone-screen {
+  background:
+    radial-gradient(90% 55% at 50% 100%, var(--phone-screen-bloom), transparent 75%),
+    linear-gradient(170deg, var(--phone-screen-live-1), var(--phone-screen-live-2));
+}
+.hero[data-state='down'] .hero-phone-screen { opacity: 0.55; filter: saturate(0); }
+.hero-phone-speaker,
+.hero-phone-camera,
+.hero-phone-nav {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--hero-phone-notch);
+  border-radius: var(--radius-pill);
+}
+.hero-phone-speaker { top: 9px; width: 30px; height: 4px; }
+.hero-phone-camera { top: 8px; width: 6px; height: 6px; margin-left: 24px; }
+.hero-phone-nav { bottom: 8px; width: 40px; height: 4px; }
+.hero-phone-spinner {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-meta);
+}
+.hero[data-state='working'] .hero-phone-spinner { display: flex; }
+.hero-phone-spinner svg { animation: hero-spin var(--dur-spin) linear infinite; }
+@keyframes hero-spin { to { transform: rotate(360deg); } }
+
+/*
+ * Reduced motion, 2026-09-21 — docs/sidekick-motion-system.md §3 MA-3.
+ *
+ * The global kill in tokens.css sets `animation-duration: 0.01ms` with `iteration-count: 1`, which
+ * does not stop this spinner so much as **freeze it**: it lands on the `to` frame and sits there,
+ * still drawn as a spinner, still saying "working", and no longer saying it. A reduced-motion user
+ * gets the one thing the rule exists to protect them from — a progress indicator that indicates
+ * nothing — while every other surface degrades correctly.
+ *
+ * `state-spin` has carried an explicit `animation: none` since D67 and this did not, which is the
+ * whole finding: two spinners, one vocabulary, one of them handled. The surrounding copy is what
+ * carries the state here (`.hero` and `.security-card` both render their own words), so the ring
+ * going static costs nothing that is not said in text a few pixels away.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .hero-phone-spinner svg { animation: none; }
+}
+
+.hero-phone-badge {
+  position: absolute;
+  right: -6px;
+  bottom: 22px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--destructive-fill);
+  border: 1px solid var(--destructive-border);
+  color: var(--destructive);
+}
+.hero[data-state='down'] .hero-phone-badge { display: flex; }
+
+/*
+ * The facts column: device name 21/600, the status pill, then the 2 × 2 detail grid — **one block,
+ * centred on the phone illustration** (2026-10-11, reported twice). The grid used to be pushed to
+ * the card's bottom by `margin-top: auto`, which left 102 px of empty card under the pill and 0 px
+ * under the last row, the facts' centre 84 px below the phone's. Now the column is a vertical flex
+ * that centres its whole content in the card's height, the grid sits a fixed `--space-10` under the
+ * pill, and the title and pill stay first. `safe` so a column taller than the card (larger text)
+ * starts at the top instead of being clipped above it. Gated by `scripts/tile-centre-sweep.mjs`
+ * (`heroLayout`): pill-to-facts 24 px, column centre on the illustration's, both ± 1 px.
+ */
+.hero-facts {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: safe center;
+}
+
+.hero-name {
+  margin: 0;
+  font: var(--text-card-title);
+  letter-spacing: var(--tracking-card-title);
+  color: var(--text-primary);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The Status pill, component `28:932`: lime for connected, grey for connecting and idle, red down. */
+.state-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 24px;
+  margin-top: var(--space-4);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--accent-tint);
+  border: 1px solid var(--accent-border);
+  font: var(--text-caption);
+  letter-spacing: var(--tracking-caption);
+  color: var(--live);
+}
+.state-chip[data-state='working'],
+.state-chip[data-state='idle'] {
+  background: var(--unknown-fill);
+  border-color: var(--unknown-border);
+  color: var(--unknown);
+}
+.state-chip[data-state='down'] {
+  background: var(--destructive-fill);
+  border-color: var(--destructive-border);
+  color: var(--destructive);
+}
+
+.hero-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-9) var(--space-10);
+  width: 100%;
+  margin: var(--space-10) 0 0;
+}
+
+/*
+ * The tile is centred on the LETTERS, not on the line boxes (2026-10-11). `align-items: center`
+ * centred the two boxes exactly (0.00 px by getBoundingClientRect) and the tile still sat 1.05–1.30
+ * px low, because a line box is its line-height, not its glyphs: the caption has a little space above
+ * its capitals and the value has half-leading plus the descender band under its baseline. The trim
+ * on `.detail-label` / `.detail-value` makes the text block's box the cap top of the label to the
+ * baseline of the value, so the same `align-items: center` now centres what a reader sees.
+ *
+ * `min-height` is the height the two untrimmed lines had (caption 14 + gap 2 + value 20), so the
+ * grid's rhythm and every tile stay exactly where they were — only the letters move. Measured by
+ * `scripts/tile-centre-sweep.mjs`, which gates at 1 px on both readings.
+ */
+.detail {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-width: 0;
+  min-height: calc(14px + 2px + 20px);
+}
+/* The 30px icon badge, component 8, Neutral tone: tone is state, never category. */
+.detail-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-control);
+  background: rgba(var(--overlay-rgb), 0.06);
+  border: 1px solid var(--hairline);
+  color: var(--text-body);
+}
+.detail-lines { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+
+.detail-label {
+  font: var(--text-caption);
+  letter-spacing: var(--tracking-caption);
+  color: var(--text-meta);
+  text-box: trim-start cap alphabetic;
+}
+.detail-value {
+  margin: 0;
+  font: 500 13.5px/20px var(--font-ui);
+  color: var(--text-primary);
+  text-box: trim-end cap alphabetic;
+  white-space: nowrap;
+  /* Clipped across, not down: the trimmed box ends at the baseline, and `overflow: hidden` would cut
+     the descenders off "Encrypted". `clip` on one axis leaves the other visible and keeps the ellipsis. */
+  overflow-x: clip;
+  overflow-y: visible;
+  text-overflow: ellipsis;
+}
+.detail-value.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.detail-value.is-advanced { color: var(--text-body); }
+
+/* The minimum window: the phone steps down before the facts are squeezed. */
+@container hero (max-width: 560px) {
+  .hero-phone { width: 118px; height: 210px; }
+  .hero-details { gap: var(--space-7) var(--space-7); }
+}
+
+
+/*
+ * `.hero-actions` — removed 2026-09-17. The pill row took its buttons out of the hero card (see
+ * `.pill-row` / `.pill-action` in styles.css, which is also where the icon+label inline-flex moved
+ * to, folded into `.pill-action` rather than kept as a second rule for the same three buttons).
+ */
+
+/*
+ * 0.9, not 0.75, and this one predates light mode — it was **3.89:1 in the shipped dark build**.
+ *
+ * The shortcut hint on the primary action. Its two tokens are correct and their pair is 5.27:1; the
+ * failure is the opacity dimming the text toward the fill, which no token audit can see because
+ * there is no bad token in it. 0.85 is the first step that clears AA in both themes (4.51 / 4.81);
+ * 0.9 is used for margin, and it still reads as secondary beside the label it sits next to.
+ */
+.hero-key { font-size: 11px; opacity: 0.9; }
+
+.fact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 240px));
+  gap: var(--space-9) var(--space-10);
+  margin: var(--space-8) 0 0;
+}
+
+.fact { min-width: 0; }
+
+.fact-label {
+  font-size: 11px;
+  line-height: var(--leading-11);
+  font-weight: 500;
+  letter-spacing: var(--tracking-meta);
+  color: var(--text-meta);
+}
+
+/*
+ * The handoff's mono list is closed: "latency, byte sizes, percentages, timestamps, IPs, window
+ * geometry, dialer digits, file names". Two of this card's four facts are prose — `last-known` and
+ * `TLS 1.3, pinned` — and were being set in a monospace face because the class was applied to all
+ * four. The UI face is the default here and `.mono` is the opt-in, decided per fact in shell.ts.
+ */
+.fact-value {
+  margin: var(--space-1) 0 0;
+  font-size: 13.5px;
+  line-height: var(--leading-13-5);
+  color: var(--text-primary);
+}
+
+.fact-value.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Messages layout --------------------------------------------------------------------------- */
+.messages-grid {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: var(--space-7);
+  align-items: start;
+}
+
+/*
+ * `min-width: 0` on the grid children, and it is the second half of one fix.
+ *
+ * A grid item defaults to `min-width: auto` — "never smaller than max-content" — so a `1fr` column
+ * is only 1fr until something inside it is wide. Putting `min-width: 0` on the *span* that held the
+ * contact name was not enough: the track itself still sized to the thread list. Both halves are
+ * needed, and the measured symptom was a Messages screen that scrolled sideways by 1602px.
+ *
+ * Same rule for the two other multi-column screens, before they grow a long string of their own.
+ */
+.messages-grid > *,
+.pane-grid > *,
+.settings-grid > *,
+.overview-grid > * {
+  min-width: 0;
+}
+
+/* ---- Settings ---------------------------------------------------------------------------------- */
+/*
+ * The handoff states this one in prose rather than only drawing it: *"Three columns
+ * `200px 1fr 320px`. Left: eight panes."* It was `200px 1fr` from 2026-08-30 to 2026-09-04, on the
+ * grounds that the third column is mostly an Account card this product has no equivalent for. Two
+ * of its three cards are real, so the column is here with those two and departures X2 keeps the cut.
+ */
+.settings-grid {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 320px;
+  /* 16px. It was 24, which is the only gap in the pane set that did not match the design — every
+     other three-column screen already uses `--space-7`. */
+  gap: var(--space-7);
+  align-items: start;
+}
+
+.settings-aside { display: flex; flex-direction: column; gap: var(--space-7); }
+
+.settings-brand {
+  padding: var(--space-8);
+  border-radius: var(--radius-panel);
+  background: var(--well);
+  border: 1px solid var(--hairline);
+  box-shadow: 0 1px 0 var(--inner-highlight) inset, var(--shadow-panel);
+  text-align: center;
+}
+.settings-brand-mark { display: block; margin: 0 auto; width: 82px; height: 44px; object-fit: contain; }
+.settings-brand-name {
+  margin-top: var(--space-5);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-title);
+  color: var(--text-primary);
+}
+.settings-brand-version { font-size: 12px; color: var(--text-body); }
+.settings-brand-line { margin: var(--space-3) 0 0; font-size: 13px; line-height: 1.5; color: var(--text-body); }
+
+/*
+ * The design's third card is green and says "You are up to date". There is no update server to be
+ * up to date with, so this keeps the half that is true and is the more important half anyway. The
+ * colour is `--live` because it reports a healthy state, which is the role that token has.
+ */
+.settings-assurance {
+  padding: var(--space-7);
+  border-radius: var(--radius-panel);
+  background: rgba(var(--tint-green-rgb), 0.06);
+  border: 1px solid rgba(var(--tint-green-rgb), 0.18);
+}
+.settings-assurance-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.settings-assurance-glyph { display: flex; color: var(--live); }
+.settings-assurance p { margin: var(--space-3) 0 0; font-size: 12px; line-height: 1.5; color: var(--text-body); }
+
+/* The handoff draws the rail as a card, not as bare text on the ground: `padding:10px`, the
+   elev-2 well, a hairline. Without it the three columns read as two and a floating list. */
+.settings-rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--radius-panel);
+  background: var(--well);
+  border: 1px solid var(--hairline);
+  box-shadow: 0 1px 0 var(--inner-highlight) inset, var(--shadow-panel);
+}
+
+/* The design's rail row: a 38px line at 11px radius, 12.5px, with the border always present and
+   only its colour changing. It was a padded box that grew a border when selected, so picking a
+   pane shifted every row below it by two pixels — which the `calc(… - 1px)` padding was there to
+   undo, a compensation rather than a fix. A transparent border costs nothing and cannot shift. */
+.settings-tab {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 38px;
+  min-height: 0;
+  padding: 0 var(--space-5);
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text-body);
+  font: var(--text-control);
+  text-align: left;
+  box-sizing: border-box;
+  cursor: pointer;
+  transition: background var(--dur-state) var(--ease), color var(--dur-state) var(--ease), border-color var(--dur-state) var(--ease),
+    scale var(--dur-release) var(--ease);
+}
+
+.settings-tab:hover { background: rgba(var(--overlay-rgb), 0.04); color: var(--text-on-control); }
+.settings-tab[aria-current='true'] {
+  background: var(--selection-fill);
+  border-color: var(--selection-border);
+  color: var(--text-primary);
+}
+
+/*
+ * The centre column is Settings' one elevation-3 card, which is what the prototype draws (599px
+ * wide, `rgb(28,31,43)`). It was elev-2 here, so the screen had no primary surface at all and the
+ * rail and the body read at the same weight.
+ */
+.settings-body {
+  /* 20px, measured. See the note on .pane. */
+  padding: var(--space-9);
+  border-radius: var(--radius-panel);
+  background: var(--elev-3);
+  border: 1px solid var(--hairline-primary);
+  box-shadow: 0 1px 0 var(--inner-highlight-primary) inset, var(--shadow-primary);
+}
+
+/* 19px, which is the design's own value — `--text-card-title` is 21px and is the *page*-level card
+   title. A Settings pane heading is one step down from that; at 21px it competed with the 31px page
+   title two lines above it. */
+.settings-title {
+  margin: 0 0 var(--space-1);
+  font: 600 19px/22px var(--font-ui);
+  letter-spacing: var(--tracking-title);
+  color: var(--text-primary);
+}
+
+.settings-sub { margin: 0 0 var(--space-8); font-size: 13px; color: var(--text-body); }
+
+.setting-row {
+  display: flex;
+  /* U1 (audit 2026-10-06): the row wraps. Before, the controls were `flex: none` and the text had
+     `min-width: 0`, so a narrow pane — the minimum 1100×700 window, or View → Zoom In — squeezed the
+     label to one word per line while Connect / Disconnect / Retry now ran out of the card and over
+     the next one. Now the label keeps a readable floor and the controls take their own line. */
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-9);
+  /* 14px 4px, the design's own. */
+  padding: var(--space-6) var(--space-1);
+  border-top: 1px solid rgba(var(--overlay-rgb), 0.06);
+  transition: background var(--dur-state) var(--ease);
+}
+/* The design's `.cs-row` hover, which every other list in the app has and this one did not. */
+.setting-row:hover { background: rgba(var(--overlay-rgb), 0.02); }
+
+.setting-row-text { flex: 1 1 240px; min-width: min(240px, 100%); }
+.setting-label { display: block; font-size: 13.5px; font-weight: 500; color: var(--text-primary); }
+.setting-sub { display: block; margin-top: 2px; font-size: 12px; color: var(--text-body); line-height: 1.5; }
+/* Never wider than the row: a control group that cannot fit beside the label wraps below it, and its
+   own buttons wrap among themselves rather than leaving the card. */
+.setting-control { flex: 0 1 auto; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+/* The Connection pane hands its buttons and address fields over in a generic `.row` (styles.css),
+   which does not wrap; inside a setting's control slot it must, or the group runs out of the card. */
+.setting-control > .row { flex-wrap: wrap; max-width: 100%; }
+.setting-control > .row > input { min-width: 0; flex: 1 1 160px; }
+/* More than one button in a row's control slot — File transfer's Choose… / Use default / Reveal. */
+.setting-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.setting-value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 13px; color: var(--text-body); }
+
+/* A path is read, not scanned, so it wraps rather than truncating — the whole point of showing it
+   is that somebody can go and find the folder. */
+.setting-path {
+  display: block;
+  margin-top: var(--space-2);
+  font-size: 12px;
+  color: var(--text-meta);
+  overflow-wrap: anywhere;
+}
+/* The handoff's switch: a 42x24 track, an 18px knob at 3px margin, and the accent glow when on.
+ *
+ * **`min-height: 0` is load-bearing and is defect 90.** The bare `button` rule in styles.css sets
+ * `min-height: 32px` as a floor — and a floor beats `height` in the cascade, always, so this track
+ * drew at **32px** from the day it was written. The 18px knob at `margin: 3px` then sat 3px from
+ * the top and 11px from the bottom of it, visibly off-centre, in a rule whose own comment says
+ * 42×24 and whose declared value is correct. */
+.switch {
+  flex: none;
+  width: 42px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--switch-track);
+  cursor: pointer;
+  transition: background var(--dur-toggle) var(--ease);
+}
+/* No glow on the on state — native switches do not have one, and the fill already says on. N-P3. */
+.switch.is-on { background: var(--accent); }
+.switch-knob {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 3px;
+  border-radius: 50%;
+  background: var(--switch-knob);
+  transition: transform var(--dur-toggle) var(--ease);
+}
+.switch.is-on .switch-knob { transform: translateX(18px); }
+
+/* A statement above the rows, for a pane whose first fact is not a setting. */
+.setting-note {
+  margin-bottom: var(--space-6);
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-control);
+  background: rgba(var(--overlay-rgb), 0.04);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-body);
+}
+.setting-note.is-warning {
+  background: var(--warning-fill);
+  border: 1px solid var(--warning-border);
+  color: var(--warning);
+}
+
+/* Drawn exactly as the handoff draws it: System and Light are inert and Dark is selected. This is
+   the one greyed control in the app that is honest, because the greying is the *designer's*
+   statement of intent — "Dark is the flagship theme. Light arrives next." — and not a promise this
+   build is making. */
+.segmented {
+  display: flex;
+  flex: none;
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+}
+.segment {
+  height: 30px;
+  line-height: 30px;
+  padding: 0 var(--space-5);
+  font-size: 12px;
+  background: var(--control);
+  color: var(--text-meta);
+}
+/* Filled lime, matching `.pill-tab.selected` — brief: "Settings tabs" is one of the three named
+   targets for the filled-vs-ghost segmented pattern. */
+.segment.is-on { background: var(--accent); color: var(--accent-on-fill); }
+
+/*
+ * The segments became `<button>`s when Appearance became a real control, so they need the button
+ * reset the `<span>`s never did. Border 0 rather than none: the group's single border lives on
+ * `.segmented`, and a per-segment border would double every internal edge.
+ */
+.segment {
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  transition: background var(--dur-toggle) var(--ease), color var(--dur-toggle) var(--ease);
+}
+.segment:hover:not(.is-on) { background: rgba(var(--overlay-rgb), 0.06); color: var(--text-on-control); }
+
+/* The control and the sentence under it, which names what `System` currently resolves to. */
+.appearance-control {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.appearance-control .segmented { align-self: flex-end; }
+.appearance-control > span:last-child {
+  font: var(--text-meta-size);
+  color: var(--text-meta);
+  text-align: right;
+}
+
+/*
+ * The diagnostics block. This is where the old "Connection" debug card's content went — the
+ * handoff draws a mono block here and names its lines (link, codec, session, reconnects), so the
+ * HUD was reshaped into that rather than deleted. Everything the card showed is still on screen;
+ * it is on the screen the design puts it on.
+ */
+.diagnostics {
+  margin-top: var(--space-8);
+  padding: var(--space-6) var(--space-7);
+  border-radius: var(--radius-tile);
+  background: var(--well);
+  border: 1px solid rgba(var(--overlay-rgb), 0.07);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-body);
+}
+
+.diagnostics-line { white-space: pre-wrap; word-break: break-word; }
+.diagnostics-caret { color: var(--accent); }
+/* A failure line is the one thing in this block that is not neutral. */
+.diagnostics-line.bad { color: var(--destructive); }
+
+.log-tail {
+  margin: var(--space-6) 0 0;
+  max-height: 260px;
+  overflow: auto;
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-tile);
+  background: var(--well);
+  border: 1px solid rgba(var(--overlay-rgb), 0.06);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--text-body);
+  white-space: pre-wrap;
+  word-break: break-word;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--overlay-rgb), 0.14) transparent;
+}

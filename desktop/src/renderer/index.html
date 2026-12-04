@@ -1,0 +1,1044 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: sidekick-media:; media-src sidekick-media:; style-src 'self'" />
+    <title>Sidekick</title>
+    <!-- tokens.css first: it defines the custom properties the other two sheets read. shell.css is
+         the app frame — window, sidebar, nav pill, island, dock, palette, toast. styles.css is the
+         component layer for what lives inside a screen. All three are copied by
+         scripts/copy-assets.mjs, which holds a hard-coded array — a fourth sheet that is not added
+         there builds clean, typechecks clean, and ships unstyled. -->
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="shell.css" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <!--
+      The app shell (handoff §"App Shell").
+
+      Everything that repeats on every screen lives here; everything screen-specific is a
+      `<section class="screen">` inside `#page`. Before this existed the window was one scrolling
+      column of cards and no amount of pane-level restyling could have made it read as the design.
+
+      The sidebar rows, the dock tiles, the palette and the page header are all *generated* by
+      shell.ts from `navModel.ts` rather than written out here. That is deliberate: the sidebar
+      order, the palette order and the eleven page titles are one list with one set of tests over
+      it, and a hand-written copy in this file is the second copy that stops matching.
+    -->
+    <div class="app-window">
+      <!--
+        The status island. Top-centre, over the chrome, which is why the content column reserves a
+        60px title-bar band beneath it — without that reservation the island lands on the 31px page
+        title. Its text comes from real session events only; see ShellView.setIsland.
+      -->
+      <div class="status-island" id="status-island" role="status" aria-live="polite">
+        <span class="island-dot" id="island-dot" aria-hidden="true"></span>
+        <span class="island-text motion-fade" id="island-text">Starting…</span>
+      </div>
+
+      <div class="app-body">
+        <aside class="sidebar">
+          <!--
+            The traffic-light row. 52px tall, and deliberately *empty* markup: the buttons are the
+            real macOS ones, positioned into this row by `trafficLightPosition` in main.ts rather
+            than drawn as three coloured divs. Three divs would have needed their own close,
+            minimise and zoom implementations, would not have matched the system's hover glyphs,
+            and would not have gone translucent when the window loses focus. See
+            docs/design-departures.md, row S1.
+
+            It is also the window's drag handle, which is what -webkit-app-region: drag buys.
+          -->
+          <div class="traffic-row" aria-hidden="true"></div>
+
+          <!--
+            The Sidekick lockup: the outlined mask from LOGOS/head logo with outline.png (cut out of
+            its black background and derived at 2x and 3x into assets/brand/ by
+            scripts/brand/derive-outline-logo.py, never loaded from LOGOS/ at runtime) plus the word
+            in the product type. It sits below the real traffic lights rather than beside them.
+          -->
+          <div class="brand">
+            <!--
+              No box (UX batch 2026-10-10). The stage and halo existed because the un-outlined mask
+              was near-black on a near-black sidebar (1.08:1). The outlined mask carries its own
+              white edge on dark, and its dark body reads on light, so it stands on the sidebar as
+              designed.
+            -->
+            <img class="brand-mark" src="assets/brand/mark@2x.png" srcset="assets/brand/mark@2x.png 2x, assets/brand/mark@3x.png 3x" width="56" height="30" alt="" />
+            <span class="brand-name">Sidekick</span>
+          </div>
+
+          <div class="sidebar-group">
+            <!--
+              The device card. Every field is live: the name is the phone's own, the dot and the
+              word beside it are the link phase, and the battery is mono because it changes. When
+              nothing is paired it says so rather than drawing a phone that does not exist.
+            -->
+            <div class="device-card" id="device-card">
+              <span class="device-icon" id="device-icon" aria-hidden="true"></span>
+              <div class="device-lines">
+                <div class="device-name" id="device-name">No phone paired</div>
+                <div class="device-status">
+                  <span class="state-dot" id="device-dot" aria-hidden="true"></span>
+                  <span id="device-state">Not paired</span>
+                  <span class="mono device-battery" id="device-battery"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!--
+            The nav. Rows are generated from navModel.SCREENS; the pill is the one element here
+            that is written by hand, because it is absolutely positioned over them and its Y offset
+            is *measured* from the live row rather than computed from a pitch. Group headers and
+            the notification badge change the rhythm, so an assumed pitch desynchronises — the
+            handoff says so explicitly and this is the element it is talking about.
+          -->
+          <nav class="nav" id="nav" aria-label="Screens">
+            <div class="nav-pill" id="nav-pill" aria-hidden="true"></div>
+          </nav>
+
+          <div class="sidebar-footer">
+            <div class="account-row">
+              <!--
+                Both of these are filled in at runtime from this Mac's own identity (see
+                `identity.ts`, which already derives a device name from `hostname()`/`userInfo()`).
+                They were hardcoded to the author's name and initials until 2026-09-02 — D1 and D2
+                in `docs/phase-9-distribution-audit.md` — which greeted every user of the app by
+                somebody else's name on the first screen after pairing.
+              -->
+              <span class="avatar" aria-hidden="true" id="account-avatar"></span>
+              <div class="account-lines">
+                <div class="account-name" id="account-name"></div>
+                <!--
+                  The handoff draws an account email and a PRO tier here. There is no account and no
+                  tier — CLAUDE.md's first line is "no cloud, no account, no relay server" — so the
+                  second line is what this Mac actually is on the network, and the pill says what
+                  the product actually is. Departures row X2 records the cut and its reason.
+                -->
+                <div class="account-sub mono" id="account-sub">This Mac</div>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <main class="main">
+          <header class="page-head">
+            <div class="page-head-text">
+              <h1 class="page-title" id="page-title">Sidekick</h1>
+              <p class="page-sub" id="page-sub"></p>
+            </div>
+            <div class="toolbar" id="toolbar">
+              <button type="button" class="toolbar-button" id="open-palette" aria-haspopup="dialog" aria-controls="palette" aria-expanded="false" aria-keyshortcuts="Meta+K">
+                <span class="tb-icon" id="tb-search-icon" aria-hidden="true"></span>
+                <span>Search</span>
+                <span class="mono tb-key" aria-hidden="true">⌘K</span>
+              </button>
+              <button type="button" class="toolbar-button" id="open-device-settings">
+                <span class="tb-icon" id="tb-device-icon" aria-hidden="true"></span>
+                <span>Device settings</span>
+              </button>
+              <!--
+                The handoff's "Floating window" button, drawn only on the Mirror screen — which is
+                what the design says and is now enforceable, because there are screens.
+
+                Two states, per §2: "Floating window" by default, and "Show floating window" with a
+                6px green dot once the window is open, which only refocuses it. It never creates a
+                second instance, and that check is enforced in main/float.ts rather than here,
+                because a button is not the only thing that can ask.
+              -->
+              <button type="button" id="mirror-float" class="toolbar-button mirror-only" aria-label="Open mirror in floating window" title="Open mirror in floating window">
+                <span class="float-dot hidden" id="mirror-float-dot" aria-hidden="true"></span>
+                <span class="tb-icon accent" id="tb-detach-icon" aria-hidden="true"></span>
+                <span id="mirror-float-label">Floating window</span>
+              </button>
+            </div>
+          </header>
+
+          <div class="page cs-scroll" id="page">
+
+            <!-- ======================= Pairing — a route with no sidebar row ==================
+              The design has no unpaired state at all: its first screen assumes a paired phone
+              (docs/design-departures.md, row X5). Rather than invent a twelfth nav row nobody
+              drew, the shell forces this screen whenever `paired` is false and releases it the
+              moment the phone is trusted.
+            -->
+            <section class="screen" data-screen="pairing" hidden>
+              <div class="card primary pair-card">
+                <!--
+                  Both shapes write this, from `pairCard.ts`. The text here is the code shape's and
+                  is overwritten on the first draw; it is not a second home for the string, it is
+                  what the card reads before the first `showQr()` resolves.
+                -->
+                <h2 class="card-title" id="pair-title">Scan this with your phone</h2>
+                <p class="card-sub" id="pair-sub">
+                  On your phone, open Sidekick, tap the settings button at the top, then
+                  <strong>Scan pairing code</strong>, and point it at this code. You only do this
+                  once — after that, the Mac finds the phone on its own.
+                </p>
+                <!--
+                  F7. Why this is `--warning` and never `--destructive`: a phone that has not been
+                  paired yet has not failed, and red in a connection product reads as "the link is
+                  down" — which is a different and more alarming claim than "that code was stale".
+                  Hidden until a rejection actually arrives; the screen claims nothing before then.
+                -->
+                <!--
+                  The rename. Shown only while the main process says a re-pair is owed because
+                  ConnectSuite left an identity on this Mac and Sidekick has not connected yet —
+                  never on the strength of the old folder alone, which stays on disk for ever.
+                  Neutral, not amber: nothing has failed, the phone simply has not met this key.
+                -->
+                <div class="pair-notice" data-tone="neutral" id="pair-rename" role="status" hidden></div>
+                <div class="pair-notice" data-tone="warning" id="pair-rejection" role="status" hidden></div>
+                <!--
+                  F6 / P3. Hidden until a phone actually publishes this Mac's fingerprint over
+                  mDNS — a sighting is trustworthy, an absence is not, so there is no counterpart
+                  saying "nobody has scanned this". `--live` rather than `--warning`: a scan is the
+                  thing going right.
+                -->
+                <div class="pair-notice after-plate" data-tone="live" id="pair-scanned" role="status" hidden></div>
+                <!--
+                  `34:12152`. A code carries the address the phone connects back to; with no
+                  network there is none, and this Mac used to encode `0.0.0.0` into a real QR and
+                  draw it under "scan this". The explanation takes the plate's place — see
+                  `shared/pairReach.ts` for what was actually wrong.
+                -->
+                <div class="pair-offline" id="pair-offline" hidden></div>
+                <img id="qr" alt="Pairing QR code" width="320" height="320" />
+                <!--
+                  P5. Four states, and `stale` is the one that could not be drawn before
+                  `pairingExpiresAt` reached the renderer: a Mac that slept with this screen open is
+                  showing a picture of a token it will now refuse, under a line saying the code is
+                  valid. `shared/pairingCode.ts` holds the rule; the class is set from its `kind`.
+                -->
+                <p class="card-meta mono" id="qr-note" data-code-state="none"></p>
+                <button type="button" id="new-qr" class="button">Show a fresh code</button>
+              </div>
+
+              <!--
+                The four steps (handoff §6 Pair a phone). Drawn from `shared/pairSteps.ts`, which is
+                where the rule lives that a later fact advances the earlier steps and an earlier
+                absence never retracts a later one — an mDNS sighting is a positive only.
+              -->
+              <aside class="pair-steps" id="pair-steps" aria-label="Pairing progress"></aside>
+
+              <!--
+                Locked decision #4's last resort, at the moment it is needed rather than three
+                screens away in Settings. The field writes the same setting Settings → Connection
+                does, through the same IPC — one store, two doors.
+              -->
+              <section class="pair-help">
+                <h3 class="pair-help-title">Not finding it?</h3>
+                <!--
+                  Why the last round of addresses failed, in the main process's own sentence
+                  (`shared/reachDiagnosis.ts`). Hidden until a round has actually failed: before
+                  that there is nothing to report, and the three standing lines below are the copy.
+                  It sits here rather than on the code card because every sentence it can carry ends
+                  in something this card offers: the hotspot, or the address field.
+                -->
+                <div class="pair-notice" data-tone="warning" id="pair-reach" role="status" hidden></div>
+                <!-- Roadmap row 2: the guided reconnect, closed until asked for. Same rule as Settings → Connection. -->
+                <details class="pair-guide" id="pair-guide">
+                  <summary>Phone will not connect? Check each step</summary>
+                  <div class="reconnect-guide" id="pair-guide-body"></div>
+                </details>
+                <p class="pair-help-line">Both machines have to be on the same Wi-Fi. A guest or work network often blocks devices from seeing each other.</p>
+                <p class="pair-help-line">The phone’s hotspot works too: turn it on, join it from this Mac, and scan again.</p>
+                <p class="pair-help-line">This Mac also needs macOS’s permission to reach devices on your network: open Privacy &amp; Security, scroll down to Local Network, and turn on Sidekick.</p>
+                <div class="pair-help-row pair-help-row-inline">
+                  <button type="button" id="pair-local-network" class="button">Open Privacy &amp; Security</button>
+                  <button type="button" id="pair-copy-diagnostics" class="button">Copy diagnostics</button>
+                </div>
+                <p class="pair-help-line">If you know the phone’s address, type it here and this Mac will try it directly.</p>
+                <div class="pair-help-row">
+                  <input id="pair-manual" type="text" placeholder="192.168.1.42" aria-label="Phone address" />
+                  <button type="button" id="pair-manual-save" class="button">Use this address</button>
+                </div>
+              </section>
+            </section>
+
+            <!-- ============================== Overview ==================================== -->
+            <section class="screen" data-screen="overview" hidden>
+              <!--
+                Sidekick Overview, frame `6:2` (handoff §6). Two columns — 700 and 428 at the demo
+                size — and four regions: the hero with its action row, the media remote beside it,
+                then Recent activity against the two metric cards and Connection & security. The
+                capability chips moved to Settings (handoff: "the capability list lives in Settings");
+                Overview carries the link, the media session, the recent events and two diagnostics.
+              -->
+              <div class="overview-grid stagger">
+                <div class="card primary hero" id="hero-card" data-state="idle">
+                  <!--
+                    The phone visual: device identity, never content. No live frame, notification
+                    or album art is ever drawn in it — the wash is the app's own palette and follows
+                    the link state through `data-state` on the card.
+                  -->
+                  <div class="hero-phone" aria-hidden="true">
+                    <div class="hero-phone-screen">
+                      <span class="hero-phone-speaker"></span>
+                      <span class="hero-phone-camera"></span>
+                      <span class="hero-phone-spinner" id="hero-phone-spinner"></span>
+                      <span class="hero-phone-nav"></span>
+                    </div>
+                    <span class="hero-phone-badge" id="hero-phone-badge"></span>
+                  </div>
+                  <div class="hero-facts">
+                    <h2 class="hero-name" id="hero-name">No phone paired</h2>
+                    <span class="state-chip" id="hero-chip">
+                      <span class="state-dot" id="hero-dot" aria-hidden="true"></span>
+                      <span id="hero-state">Not paired</span>
+                    </span>
+                    <dl class="hero-details" id="hero-facts"></dl>
+                  </div>
+                </div>
+
+                <div class="hero-pill-row" id="overview-pill-row">
+                  <button type="button" id="hero-mirror" class="button primary-action hero-pill-action">
+                    <span id="hero-mirror-label">Start mirroring</span><span class="mono hero-key" id="hero-mirror-key">⌘⇧M</span>
+                  </button>
+                  <button type="button" id="hero-send" class="button hero-pill-action" aria-describedby="hero-send-why">Send files</button>
+                  <button type="button" id="hero-info" class="button hero-pill-action">Device info</button>
+                  <!-- Why Send files is disabled, when it is: spoken through aria-describedby, and the
+                       same sentence is the button's tooltip. Empty while it is enabled. -->
+                  <span id="hero-send-why" class="visually-hidden"></span>
+                </div>
+
+                <!--
+                  Media remote, component 15. Hidden until the phone advertises `remote`.
+                  `remote-note` stays in the DOM, clipped: it is the sentence that names the app
+                  ("Paused in Spotify."), the accessible statement of what the card shows.
+                -->
+                <div class="card hidden remote-card" id="remote-card">
+                  <p class="card-sub remote-note" id="remote-note"></p>
+                  <div id="remote-body" class="remote-body"></div>
+                  <div id="remote-notice" class="mirror-notice" hidden></div>
+                </div>
+
+                <section class="card recent" id="recent-card">
+                  <div class="recent-head">
+                    <div class="recent-heading">
+                      <h3 class="recent-title">Recent activity</h3>
+                      <p class="recent-sub" id="recent-sub">Latest events from your phone and Sidekick</p>
+                    </div>
+                    <button type="button" class="recent-all" id="recent-all">
+                      <span>View all</span>
+                    </button>
+                  </div>
+                  <div class="recent-list" id="recent-list"></div>
+                </section>
+
+                <!--
+                  Device metric cards, component 14: Battery and Storage, each its own card. An
+                  unknown reading has no fill element at all — an empty bar would read as zero.
+                -->
+                <div class="overview-metrics" id="ring-row" aria-label="Device status" role="group"></div>
+
+                <!--
+                  Connection & security, component 19. What it says and which actions it offers
+                  are one pure decision, `shared/securityCard.ts`; `OverviewView` draws it.
+                -->
+                <section class="card security-card" id="security-card" aria-labelledby="security-title">
+                  <div class="security-row">
+                    <span class="security-badge" id="security-badge" aria-hidden="true"></span>
+                    <div class="security-text">
+                      <h3 class="security-title" id="security-title">Not connected</h3>
+                      <p class="security-body" id="security-body"></p>
+                    </div>
+                    <div class="security-actions" id="security-actions"></div>
+                  </div>
+                </section>
+              </div>
+            </section>
+            <!-- ============================== Mirror ====================================== -->
+            <!--
+              Slice 2a, unchanged below the header. The pane's own <header> is gone: the shell's
+              page header carries the title, the subtitle and the Floating window button now, which
+              is what the design draws and what the pane was standing in for.
+            -->
+            <section class="screen" data-screen="mirror" hidden>
+              <div class="pane pane-mirror" id="mirror-card">
+                <div class="mirror-grid">
+                  <div class="mirror-primary">
+                    <div class="mirror-stage-row">
+                      <!--
+                        The tool rail. Four commands and one readout, where the handoff draws five
+                        commands. Generated from navModel.TOOL_RAIL so the icon names are inside the
+                        enumeration `navModel.test.ts` asserts over — these two are the glyphs that
+                        shipped as empty rings.
+
+                        Power is gone and cannot come back: there is no public API for an
+                        AccessibilityService to synthesise a KeyEvent. Rotate is gone because
+                        `mirror.rotate` is phone-to-Mac only — the Mac cannot turn a phone, and a
+                        button claiming otherwise would desynchronise the geometry stamp every input
+                        coordinate is checked against. So the rail shows the rotation instead of
+                        offering to change it. Transfer routes to Files (M5). Record (roadmap item 14,
+                        2026-11-15) is Mac-side from the decoded canvas, like Capture; its limits are
+                        the standing copy under the stage, at rest, before anyone presses it.
+                      -->
+                      <div class="tool-rail" id="tool-rail">
+                        <div class="tool readout">
+                          <span class="tool-value mono" id="mirror-rotation-readout">—</span>
+                          <span class="tool-label">Rotation</span>
+                        </div>
+                      </div>
+
+                      <div class="mirror-stage" id="mirror-stage">
+                        <canvas id="mirror-canvas" aria-label="Phone screen. Clicks, scrolls and typing here go to the phone."></canvas>
+                        <!-- Never left blank and silent: every failure path writes its reason here. -->
+                        <div id="mirror-overlay" class="mirror-overlay">Not mirroring.</div>
+                        <div id="mirror-notice" class="mirror-notice" hidden></div>
+                      </div>
+                    </div>
+
+                    <!-- The six actions an accessibility service can genuinely perform, generated
+                         from navModel.GLOBAL_ACTIONS. There is no power button here and there
+                         cannot be one: no app on Android can press it. -->
+                    <div class="global-row" id="input-row"></div>
+
+                    <p class="pane-sub" id="input-note">
+                      Click the picture to tap, drag to swipe, scroll to scroll, and type to enter
+                      text into whichever field is selected on the phone.
+                    </p>
+                    <!--
+                      Roadmap item 14: what a recording is, said before Record is pressed. Filled from
+                      shared/mirrorRecording.ts RECORDING_LIMITS, so the copy has one home.
+                    -->
+                    <p class="pane-sub" id="mirror-record-note"></p>
+                    <p class="pane-meta mono" id="mirror-stats"></p>
+                  </div>
+
+                  <aside class="mirror-side">
+                    <!--
+                      Session, first in the right column (handoff: Session, Quality, Tools, Link).
+                      **Exactly one of Start / Stop is ever shown** — `shared/mirrorSession.ts`
+                      decides and `paintMirrorButtons` writes both, with the sentence under them.
+                    -->
+                    <div class="side-card mirror-session" id="mirror-session" data-session="idle">
+                      <h3 class="side-title">Session</h3>
+                      <p class="side-note" id="mirror-session-note">Every start asks the phone for permission.</p>
+                      <button type="button" id="mirror-stop" class="stop-button">Stop mirroring</button>
+                      <button type="button" id="mirror-start" class="start-button">Start mirroring</button>
+                    </div>
+
+                    <div class="side-card">
+                      <h3 class="side-title">Quality</h3>
+                      <div id="mirror-quality" class="quality-rows" role="radiogroup" aria-label="Mirroring quality"></div>
+                      <!--
+                        What the phone actually captured, beside what was asked for.
+                        `maxResolution` is a cap on the short edge, not a resolution: a 1440x3120
+                        panel under the 1080 cap captures 1080x2340. So the preset name is an
+                        honest request and a misleading fact, and this line is the fact.
+                      -->
+                      <p class="side-meta mono" id="mirror-actual">Not capturing.</p>
+                    </div>
+
+                    <!--
+                      Link — the handoff's fourth card. Read-only and written from the live status
+                      alone: the route the wire can name, the address, the last measured round trip.
+                    -->
+                    <div class="side-card">
+                      <h3 class="side-title">Link</h3>
+                      <dl class="link-facts" id="mirror-link"></dl>
+                    </div>
+
+                    <div class="side-card">
+                      <h3 class="side-title">Advanced</h3>
+                      <!--
+                        The handoff draws four toggles here. None can be honestly wired today and
+                        two never can, so none is drawn as a control: a greyed toggle is a promise
+                        that it might one day light up. Each is listed with its reason instead.
+                      -->
+                      <div id="mirror-advanced" class="limit-list"></div>
+                    </div>
+                  </aside>
+                </div>
+              </div>
+            </section>
+
+            <!-- ============================== Messages ==================================== -->
+            <!--
+              The design puts contacts inside Messages rather than giving it a pane, so that is
+              where it goes — one of the six shipped features the mockups had no home for.
+
+              The compose box sends a thread id and a body and never a recipient: the send rule in
+              docs/protocol.md, expressed in the markup by there being nowhere to type one.
+            -->
+            <!--
+              Three columns — `280px 1fr 300px` — which is the design's Messages shape and was not
+              built until 2026-09-05. Before that this pane was a single column that swapped a
+              thread list for a thread, with the *contacts directory* occupying the third column
+              where the design puts the open conversation's own person.
+
+              The three regions are separate elements rather than one `#sms-body`, because they
+              have different lifetimes: the thread list survives opening a conversation, the chat
+              is replaced by it, and the person card follows the chat.
+            -->
+            <section class="screen" data-screen="messages" hidden>
+              <!-- The permission block or the Disconnected banner (stateBlock.ts). Empty while live. -->
+              <div class="pane-state" id="sms-state" hidden></div>
+              <div class="sms-grid stagger" id="sms-card">
+                <section class="sms-threads">
+                  <div class="sms-threads-head">
+                    <div class="sms-tabs" id="sms-tabs" role="tablist" aria-label="Conversation filter"></div>
+                    <button type="button" class="sms-new" id="sms-new" aria-label="New conversation">
+                      <span class="sms-new-glyph" id="sms-new-glyph" aria-hidden="true"></span>
+                    </button>
+                  </div>
+                  <div class="sms-thread-scroll" id="sms-thread-scroll">
+                    <p class="sms-list-note" id="sms-note"></p>
+                    <div id="sms-list" role="listbox" aria-label="Conversations"></div>
+                  </div>
+                  <p class="sms-threads-foot" id="sms-threads-foot"></p>
+                </section>
+
+                <section class="sms-chat" id="sms-chat">
+                  <div class="sms-chat-head" id="sms-chat-head"></div>
+                  <div class="sms-chat-body cs-scroll" id="sms-chat-body"></div>
+                  <div class="sms-composer" id="sms-composer"></div>
+                </section>
+
+                <!--
+                  The design's third column: the person this conversation is with. It was the
+                  contacts *directory* — a different feature, in the one place the design reserves
+                  for the open thread. The directory is not lost: it is the recipient picker inside
+                  New conversation, which is where a person actually needs to search by name.
+                -->
+                <aside class="sms-person" id="sms-person" aria-live="polite"></aside>
+              </div>
+              <!-- Frame 32:4382's footer strip, verbatim. One pane-specific sentence (handoff §6). -->
+              <p class="pane-foot" id="sms-foot">Sidekick carries the text of a message. The message itself is sent by the phone, from the phone’s number.</p>
+              <div id="sms-notice" class="mirror-notice" hidden></div>
+
+              <!--
+                New conversation, and the contacts directory with it. Hidden until asked for; kept
+                in the DOM so the palette's `deep.contacts` row has something real to reveal.
+              -->
+              <!--
+                A dialog, declared as one. The parity sweep read this as `role: null, modal: null,
+                label: null` beside the palette's full set: two modal surfaces in one app, one of
+                them announced and one of them a div that stops being hidden.
+              -->
+              <div class="sms-newpanel" id="contacts-card" role="dialog" aria-modal="true" aria-labelledby="sms-newpanel-title" hidden>
+                <div class="sms-newpanel-head">
+                  <h3 class="sms-newpanel-title" id="sms-newpanel-title">New conversation</h3>
+                  <button type="button" class="sms-newpanel-close" id="sms-new-cancel">Cancel</button>
+                </div>
+                <div class="sms-newpanel-body">
+                  <div class="sms-newpanel-form">
+                    <input id="sms-new-to" type="text" placeholder="Phone number" aria-label="Recipient's phone number" />
+                    <input id="sms-new-body" type="text" placeholder="Message" aria-label="Message" />
+                    <button type="button" id="sms-new-send" class="button primary-action">Send</button>
+                  </div>
+                  <!--
+                    The contacts directory's own element, separate from the panel around it.
+                    `ContactsView` toggles a `hidden` *class* here for the unadvertised state, while
+                    `SmsView` sets the `hidden` *attribute* on the panel for the composing state.
+                    Two owners of one element's visibility is how one of them silently wins.
+                  -->
+                  <div class="sms-newpanel-people" id="contacts-people">
+                    <input id="contacts-search" type="search" placeholder="Search name or number" aria-label="Search contacts" />
+                    <p class="sms-list-note" id="contacts-note"></p>
+                    <div id="contacts-list" class="contact-list"></div>
+                    <div id="contacts-notice" class="mirror-notice" hidden></div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- ============================ Notifications ================================= -->
+            <!--
+              Still explains itself rather than vanishing when the capability is absent: an empty
+              list and an ungranted permission look identical, and the difference is the whole of
+              what the user needs to know.
+
+              Grid is `1fr 380px` per the handoff: the list is a panel at elevation 2, the detail is
+              the ONE primary card at elevation 3. That asymmetry is the rule this pane tests —
+              "surfaces must not all read at the same weight".
+            -->
+            <section class="screen" data-screen="notifications" hidden>
+              <div class="pane pane-notifications" id="notif-card">
+                <!--
+                  The macOS permission banner. Hidden until a native notification has actually been
+                  refused: there is no API to ask in advance, and claiming a permission state the
+                  app cannot read would be inventing one. Reactive by necessity — see
+                  docs/phase-7-native-notifications.md §5.
+                -->
+                <div class="notif-permission" id="notif-permission" hidden></div>
+                <!--
+                  Sound is **off by default** and this is where it is turned on. It sits in the pane
+                  rather than in Settings for the same reason the clipboard watcher does: it is the
+                  control somebody goes looking for at the moment the thing annoys them, and a
+                  preference two screens away from its effect is a preference nobody finds.
+                -->
+                <div class="pane-grid">
+                  <!--
+                    The left column is a recessed **well** holding the filter pills and the rows,
+                    and it is a sibling of the detail card rather than sharing a panel with it.
+
+                    That is the prototype's structure, measured: a `#111219` container at 18px
+                    radius on the left, the elevation-3 detail on the right, both sitting directly
+                    on the canvas. This pane used to wrap both columns in one elevation-2 panel,
+                    which put a well on top of a panel — two surfaces where the design has one, and
+                    the list read as raised rather than as something the rows sit inside.
+                  -->
+                  <div class="pane-well">
+                    <!-- Counts come from the live list, never from a constant. -->
+                    <div class="notif-listhead">
+                      <div class="pill-row" id="notif-filters" role="tablist" aria-label="Filter notifications"></div>
+                      <!--
+                        Sound is off by default and this is where it is turned on, beside the list it
+                        affects (the same setting is also in Settings → Notifications).
+                      -->
+                      <label class="notif-sound" for="notif-sound">
+                        <input type="checkbox" id="notif-sound" />
+                        <span>Sound</span>
+                      </label>
+                    </div>
+                    <div class="pane-list" id="notif-list" role="list"></div>
+                    <p class="pane-sub notif-note" id="notif-note"></p>
+                  </div>
+                  <aside class="pane-detail" id="notif-detail" aria-live="polite"></aside>
+                </div>
+                <div id="notif-notice" class="mirror-notice" hidden></div>
+                <p class="pane-foot">Sidekick mirrors the phone’s notification shade. Replying or dismissing here does it on the phone.</p>
+              </div>
+            </section>
+
+            <!-- ============================== Calls ======================================= -->
+            <!--
+              The live card appears only while a call exists; the Answer button says "on phone"
+              because there is no audio path between the phone and this Mac and there never will
+              be. Dialling takes two clicks: there is no dialler screen to cancel on.
+            -->
+            <!--
+              Three columns, `300px 1fr 300px`, which is the handoff's Calls shape. What is NOT
+              here is as deliberate as what is: no waveform (there is no audio on this Mac and an
+              animated bar chart over silence is a drawn lie), no Mute/Speaker (they need an
+              `InCallService` and two messages the wire does not carry), no DTMF keypad *during* a
+              call, and no "End-to-end encrypted" badge — our TLS covers the link, and the call
+              itself is a cellular call we do not carry a single byte of. See
+              docs/design-departures.md rows C1-C6.
+            -->
+            <section class="screen" data-screen="calls" hidden>
+              <div class="calls-grid stagger" id="calls-card">
+                <section class="calls-log-panel">
+                  <div class="calls-tabs" id="calls-tabs" role="tablist" aria-label="Call log filter"></div>
+                  <div class="calls-log-scroll">
+                    <p class="calls-note" id="calls-note"></p>
+                    <div id="calls-body"></div>
+                  </div>
+                </section>
+
+                <section class="calls-stage" id="calls-stage">
+                  <div id="call-live" class="call-live"></div>
+                </section>
+
+                <aside class="calls-dialer">
+                  <h3 class="calls-aside-title">Dialler</h3>
+                  <input id="call-number" type="tel" placeholder="Number to call" aria-label="Number to call" />
+                  <div class="dialpad" id="call-keypad"></div>
+                  <button type="button" id="call-dial" class="button primary-action dial-call">Call</button>
+                  <h3 class="calls-aside-title">Frequently called</h3>
+                  <!--
+                    Derived here from the phone's own call log — the number that appears most often
+                    in it — rather than from a "favourites" the wire does not carry. The count is
+                    shown because the count is the basis for the word "frequently".
+                  -->
+                  <div id="call-frequent" class="calls-frequent"></div>
+                  <div id="calls-notice" class="mirror-notice" hidden></div>
+                </aside>
+              </div>
+              <!-- One pane-specific sentence (handoff §6: "other panes keep theirs"). The audio wall, said once more at the foot. -->
+              <p class="pane-foot">Calls are placed, answered and heard on the phone. Sidekick carries the controls — never the audio.</p>
+            </section>
+
+            <!-- ================= Files, Photos, Clipboard, Camera, Activity ================
+              Drawn in the sidebar, with nothing behind them. The empty state is generated by
+              shell.ts from `navModel`'s `unbuiltReason`, which is a sentence naming the phase and
+              the missing piece — never "coming soon", which is indistinguishable from broken.
+            -->
+            <section class="screen" data-screen="files" hidden>
+              <div class="pane pane-files" id="files-card">
+                <div id="files-banner" class="files-banner" hidden></div>
+                <div class="files-body">
+                  <div class="files-panel">
+                    <div class="files-rail">
+                      <div class="files-rail-title">SHARED FOLDERS</div>
+                      <div id="files-roots" role="listbox" aria-label="Shared folders"></div>
+                      <div class="files-rail-hint" id="files-grant-hint"></div>
+                      <div class="files-rail-wall" id="files-wall"></div>
+                      <section class="files-transfers" id="files-transfers" aria-label="Transfers in progress and waiting"></section>
+                    </div>
+                    <div class="files-listing">
+                      <div class="files-toolbar">
+                        <div class="files-crumbs" id="files-crumbs" aria-label="Location"></div>
+                        <div class="files-tools" id="files-tools"></div>
+                      </div>
+                      <div class="files-state" id="files-state"></div>
+                      <div class="files-table" id="files-table" role="grid" aria-label="Files"></div>
+                      <div class="files-footer" id="files-footer"></div>
+                      <div class="files-drop" id="files-drop" hidden></div>
+                    </div>
+                  </div>
+                  <aside class="pane-detail" id="files-detail" aria-live="polite"></aside>
+                </div>
+              </div>
+            </section>
+            <!-- ============================== Photos ====================================== -->
+            <!--
+              Built on three verbs of four. `media.original` needs the bulk channel, so full-size
+              originals are not here and the pane says so in a banner rather than by a tile that
+              does nothing when clicked. Layout follows the design canvas: a 188px ALBUMS rail and
+              the grid inside one panel, with a 320px detail card beside it.
+            -->
+            <section class="screen" data-screen="photos" hidden>
+              <div class="pane pane-photos" id="photos-card">
+                <div id="photos-banner" class="photos-banner" hidden></div>
+                <p class="pane-sub" id="photos-note"></p>
+                <div class="photos-grid-wrap stagger">
+                  <div class="photos-panel">
+                    <div class="photos-rail">
+                      <div class="photos-rail-title">ALBUMS</div>
+                      <div id="photos-albums" role="listbox" aria-label="Albums"></div>
+                    </div>
+                    <!--
+                      The scroller, and only the scroller. The grids are inside it, one per day, and
+                      neither this element nor they may carry both a definite height and
+                      `display: grid` — that combination is defect 88 and it collapsed every row to
+                      32px under 116px tiles. styles.css carries the measurement.
+                    -->
+                    <div class="photos-scroll" id="photos-tiles" aria-label="Photos"></div>
+                  </div>
+                  <aside class="pane-detail photos-detail" id="photos-detail" aria-live="polite"></aside>
+                </div>
+              </div>
+            </section>
+            <!-- ============================== Clipboard =================================== -->
+            <!--
+              Asymmetric on purpose, because the platform is. The wall line is standing copy in
+              every state — a person should not learn the shape of a feature by wondering why
+              nothing arrived — and "Use this" is the only control on the page that writes this
+              Mac's clipboard.
+            -->
+            <!--
+              Two columns, `1fr 340px`, which is the handoff's Clipboard shape: the list, and the
+              selected entry beside it.
+
+              What the tab strip does NOT carry is Favourites and Pinned. Both mean *this survives*,
+              and this history is memory-only by decision — docs/phase-5-clipboard-proposal.md §6:
+              20 entries, cleared on disconnect, gone on restart, never written to disk. A star that
+              vanished when the phone went out of range would be a lie about the word. The strip
+              carries the filters the data actually supports instead. Rows K1-K6 in
+              docs/design-departures.md.
+            -->
+            <section class="screen" data-screen="clipboard" hidden>
+              <div class="clip-grid stagger" id="clipboard-card">
+                <section class="clip-panel">
+                  <div class="clip-head">
+                    <div class="clip-tabs" id="clip-tabs" role="tablist" aria-label="Clipboard filter"></div>
+                    <input id="clip-search" class="clip-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search" aria-label="Search clipboard history" />
+                    <button id="clip-clear" class="clip-clear" type="button">Clear all</button>
+                  </div>
+                  <div class="clip-actions">
+                    <button id="clip-send" class="button-primary" type="button">
+                      Send this Mac's clipboard
+                    </button>
+                    <button id="clip-request" class="button-secondary" type="button">
+                      Ask the phone for its clipboard
+                    </button>
+                    <!--
+                      A checkbox rather than a button, because it reports a state as much as it
+                      changes one. This is the only control in the app that decides whether something
+                      reads your clipboard all day, so it says what it is doing while it does it.
+                    -->
+                    <label class="clip-watch" for="clip-watch">
+                      <input type="checkbox" id="clip-watch" checked />
+                      <span>Send what I copy automatically</span>
+                    </label>
+                    <!--
+                      Phase D, D6: Sync images. Off on a fresh install (the owner's 2026-11-12 decision),
+                      and no `checked` here — the state comes from the main process, as clip-watch's does.
+                    -->
+                    <label class="clip-watch" for="clip-sync-images">
+                      <input type="checkbox" id="clip-sync-images" />
+                      <span>Sync images</span>
+                    </label>
+                  </div>
+                  <!--
+                    Defect 85. The phone direction's live state, in the LEFT column, because that
+                    is the column a person reads and the explanation used to sit 828px down the
+                    other one. `aria-live="polite"` and not `assertive`: this changes on arrival and
+                    on the link dropping, neither of which should interrupt a screen reader mid-row.
+                  -->
+                  <div class="clip-phone-state" id="clip-phone-state" role="status" aria-live="polite">
+                    <span class="clip-phone-icon" id="clip-phone-icon" aria-hidden="true"></span>
+                    <div class="clip-phone-copy">
+                      <p class="clip-phone-headline" id="clip-phone-headline"></p>
+                      <p class="clip-phone-detail" id="clip-phone-detail"></p>
+                    </div>
+                    <button class="clip-phone-action" id="clip-phone-action" type="button" hidden></button>
+                  </div>
+                  <div class="clip-notice" id="clip-notice" role="status" hidden></div>
+                  <div class="clip-list" id="clip-list" aria-label="Clipboard history"></div>
+                  <div class="clip-foot" id="clip-foot"></div>
+                </section>
+
+                <aside class="clip-detail" id="clip-detail" aria-live="polite">
+                  <!--
+                    The two walls live here rather than above the list. They are standing copy in
+                    every state — the pane says the shape of the feature before anybody trips over
+                    it — and this is the column that is legible when the list is long.
+                  -->
+                  <div class="clip-wall" id="clip-wall"></div>
+                  <div class="clip-wall clip-wall-phone" id="clip-wall-phone"></div>
+                </aside>
+              </div>
+            </section>
+            <!-- ================================ Apps ====================================== -->
+            <!--
+              A grid, a search box, and one line that says what happened. What is deliberately
+              absent is any control that would imply this Mac opened something: no per-tile spinner,
+              no retry, no "recently opened". Clicking asks the phone to ask its user, and the
+              answer arrives as a tap on a notification that this Mac never hears about.
+            -->
+            <section class="screen" data-screen="apps" hidden>
+              <div class="pane pane-apps" id="apps-card">
+                <div id="apps-banner" class="apps-banner" hidden></div>
+                <div class="apps-head">
+                  <input
+                    id="apps-search"
+                    class="apps-search"
+                    type="search"
+                    autocomplete="off"
+                    placeholder="Search apps"
+                    aria-label="Search apps"
+                  />
+                  <p class="pane-sub" id="apps-note"></p>
+                </div>
+                <div id="apps-toast" class="apps-toast" role="status" aria-live="polite" hidden></div>
+                <!--
+                  Scroller outside, grid inside — defect 88's structural rule. This pane met the
+                  same collapse once already and answered it with `grid-auto-rows: max-content`,
+                  which works for a tile whose height comes from its content and would not work for
+                  one whose height comes from `aspect-ratio`. The split removes the hazard rather
+                  than the symptom.
+                -->
+                <div class="apps-scroll">
+                  <div id="apps-grid" class="apps-grid" role="grid" aria-label="Apps on your phone"></div>
+                </div>
+                <!-- The pane's one sentence (handoff §6 Apps): the mechanism, said before the tap. -->
+                <p class="pane-foot">Sidekick asks the phone to open an app — the phone posts a notification and you tap it there. Nothing is launched from this Mac.</p>
+              </div>
+            </section>
+            <section class="screen" data-screen="camera" hidden>
+              <div class="pane pane-camera" id="camera-card">
+                <!--
+                  Camera v1 (docs/protocol.md → Camera). The state block and the picture are two
+                  homes for one fact, never both: the picture shows only while frames are live, and a
+                  stalled or ended stream hides it rather than leaving an old frame standing.
+                -->
+                <div id="camera-block" class="camera-block"></div>
+                <div id="camera-stage" class="camera-stage" hidden>
+                  <canvas id="camera-canvas" class="camera-canvas" role="img" aria-label="Live picture from your phone's camera"></canvas>
+                </div>
+                <p id="camera-status" class="camera-status mono" role="status" aria-live="polite" hidden></p>
+                <p id="camera-notice" class="camera-notice" role="status" hidden></p>
+                <div id="camera-controls" class="camera-controls"></div>
+                <p class="pane-foot">The picture shows only here, only after you allow it on the phone, and only while the phone's camera screen stays open. It is not a webcam other apps can use, nothing is recorded or saved, and there is no sound.</p>
+              </div>
+              <div class="pane pane-webcam" id="webcam-card">
+                <!--
+                  Camera v2, "Use as webcam" (docs/protocol.md → Webcam): a separate namespace, a separate
+                  card, its own controls. It asks the phone only on Ask phone or once when an app here
+                  starts Sidekick Camera; it never resumes by itself and shows no picture.
+                -->
+                <h2 class="card-title" id="webcam-title">Use as webcam</h2>
+                <div id="webcam-block" class="camera-block"></div>
+                <p id="webcam-status" class="camera-status mono" role="status" aria-live="polite" hidden></p>
+                <p id="webcam-note" class="camera-notice" role="status" hidden></p>
+                <div id="webcam-controls" class="camera-controls"></div>
+                <p class="pane-foot">Your phone's camera appears to apps on this Mac as “Sidekick Camera”, only after you allow it on the phone, for one session, and only while the phone's webcam screen stays open. An app opening Sidekick Camera is not that permission. Nothing is recorded or saved, and there is no sound.</p>
+              </div>
+            </section>
+            <section class="screen" data-screen="activity" hidden>
+              <div id="activity-host"></div>
+            </section>
+
+            <!-- ============================== Settings ==================================== -->
+            <!--
+              The handoff's three columns, `200px 1fr 320px` — built 2026-09-04, having been two
+              since 2026-08-30.
+
+              The third column is **two of the design's three cards**. The brand-and-version card is
+              real and the encryption note is real; the Account card, its PRO pill, Manage
+              subscription and Billing history describe a product with accounts, and this one has
+              none. Departures X2 records that cut; S13 records the column arriving without it.
+
+              Advanced is where the old "Connection" debug card's content now lives. The design has
+              a mono diagnostics block there and the handoff names its four lines — link, codec,
+              session, reconnects — so the HUD was moved into that shape rather than deleted.
+            -->
+            <section class="screen" data-screen="settings" hidden>
+              <div class="settings-grid stagger">
+                <nav class="settings-rail" id="settings-rail" aria-label="Settings sections"></nav>
+                <div class="settings-body" id="settings-body"></div>
+                <aside class="settings-aside">
+                  <section class="settings-brand">
+                    <img class="settings-brand-mark" src="assets/brand/mark@2x.png" srcset="assets/brand/mark@2x.png 2x, assets/brand/mark@3x.png 3x" width="82" height="44" alt="" />
+                    <div class="settings-brand-name">Sidekick</div>
+                    <div class="settings-brand-version mono" id="settings-version">—</div>
+                    <p class="settings-brand-line">Your phone essentials, on your Mac.</p>
+                  </section>
+                  <!--
+                    What this phone can do — moved from Overview (Sidekick handoff §6: Overview does
+                    not summarise the features). Same ids, so the chip and reason writers in
+                    renderer.ts are unchanged. Each chip carries the phone's own reason, verbatim.
+                  -->
+
+                  <!--
+                    The design's green "You are up to date" card, with the half of it that is true.
+                    There is no update server to be up to date with; the encryption sentence is the
+                    part this product can actually sign, and it is the more important half.
+                  -->
+                  <section class="settings-assurance">
+                    <div class="settings-assurance-head">
+                      <span class="settings-assurance-glyph" id="settings-shield" aria-hidden="true"></span>
+                      <span>Nothing leaves your network</span>
+                    </div>
+                    <p>
+                      The Mac talks to the phone over TLS 1.3 on your own network and to nothing
+                      else. There is no account, no telemetry and no relay server, so there is
+                      nowhere for anything to be stored.
+                    </p>
+                  </section>
+                </aside>
+              </div>
+            </section>
+          </div>
+
+        </main>
+      </div>
+
+      <!-- Bottom-centre. One line, auto-dismissed at 2.4s. -->
+      <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+        <span class="toast-dot" aria-hidden="true"></span>
+        <span class="toast-text" id="toast-text"></span>
+      </div>
+
+      <!--
+        Incoming files from the phone: the receive card (renderer/shareReceive.ts). Frame-level, over
+        every pane, because an offer waits for a person wherever they are. Focus is never moved into
+        it; arrival is announced by the polite region below and the cards are reached by Tab.
+      -->
+      <div class="share-tray" id="share-tray" role="region" aria-label="Incoming files" hidden></div>
+      <div class="visually-hidden" id="share-live" aria-live="polite"></div>
+
+      <!--
+        ⌘K. Commands rank above navigation — the handoff's one explicit instruction about this
+        control, and `navModel.test.ts` asserts it, because a palette that lists eleven screens
+        before "Stop mirroring" makes the fastest way to stop a live capture slower than the
+        sidebar.
+      -->
+      <div class="palette-backdrop" id="palette" hidden>
+        <div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">
+          <div class="palette-field">
+            <span class="palette-icon" id="palette-icon" aria-hidden="true"></span>
+            <input id="palette-input" type="text" role="combobox" aria-label="Search screens and commands" aria-expanded="true" aria-controls="palette-results" aria-autocomplete="list" placeholder="Jump to a screen or run a command" autocomplete="off" spellcheck="false" />
+            <span class="mono palette-esc">esc</span>
+          </div>
+          <div class="palette-results" id="palette-results" role="listbox" aria-label="Results"></div>
+        </div>
+      </div>
+    </div>
+
+    <script src="dropGuard.js"></script>
+    <script src="../shared/appearance.js"></script>
+    <script src="icons.js"></script>
+    <script src="stateBlock.js"></script>
+    <script src="filterTab.js"></script>
+    <script src="overflowTitle.js"></script>
+    <script src="navModel.js"></script>
+    <!-- Before mirror.js: it holds the picture-fitting rule mirror.js calls, and a
+         classic script has to be in scope before its caller runs. -->
+    <script src="pointerGestures.js"></script>
+    <script src="wheelPump.js"></script>
+    <script src="markWindow.js"></script>
+    <script src="latencyStages.js"></script>
+    <script src="captureFit.js"></script>
+    <script src="../shared/mirrorSession.js"></script>
+    <script src="../shared/mirrorRecording.js"></script>
+    <script src="mirrorRecorder.js"></script>
+    <script src="mirror.js"></script>
+    <!-- The float button's two states, tested in floatButton.test.ts. -->
+    <script src="floatButton.js"></script>
+    <script src="chips.js"></script>
+    <!-- shared/ is the electron-free layer; appLabel.js is loaded first because both
+         notifyLabels.js and remote.js call into it. Defect 46. -->
+    <script src="../shared/linkTone.js"></script>
+    <!-- Link health and the route's name (docs/protocol.md, Heartbeat). Before islandState.js, which calls it. -->
+    <script src="../shared/linkQuality.js"></script>
+    <!-- The status island's whole rule: current state, computed from the link the strip reads. -->
+    <script src="../shared/islandState.js"></script>
+    <script src="../shared/appLabel.js"></script>
+    <script src="../shared/contactPhotos.js"></script>
+    <script src="../shared/appCall.js"></script>
+    <script src="../shared/mediaSessionRow.js"></script>
+    <script src="../shared/notifGroups.js"></script>
+    <script src="notifyLabels.js"></script>
+    <!-- UI polish plan M2: the notification-access copy, before both panes that draw it. -->
+    <script src="../shared/notificationAccess.js"></script>
+    <script src="../shared/connectionActions.js"></script>
+    <!-- Roadmap row 2: the guided reconnect's rule, then the view that draws it in two places. -->
+    <script src="../shared/pairReachNotice.js"></script>
+    <script src="../shared/reconnectGuide.js"></script>
+    <script src="reconnectGuideView.js"></script>
+    <script src="linkHistoryView.js"></script>
+    <script src="notifications.js"></script>
+    <script src="contacts.js"></script>
+    <script src="remote.js"></script>
+    <!-- Coming back to a pane: when to ask the phone again, and how to merge what it says (UX batch 2026-10-10). -->
+    <script src="../shared/returnRefresh.js"></script>
+    <script src="sms.js"></script>
+    <script src="../shared/callAudio.js"></script>
+    <script src="calls.js"></script>
+    <script src="../shared/filesRoots.js"></script>
+    <!-- Speed, time left and the reconnect hold. Before sendBatch.js and files.js, which call it. -->
+    <script src="../shared/transferPace.js"></script>
+    <script src="../shared/sendBatch.js"></script>
+    <!-- Row 6: the transfer list's projection. Before files.js, which draws it. -->
+    <script src="../shared/transferQueue.js"></script>
+    <script src="../shared/filesListing.js"></script>
+    <!-- Click, ⇧-click, ⌘-click and select all, for Files and Photos alike. Before both. -->
+    <script src="../shared/selection.js"></script>
+    <script src="files.js"></script>
+    <script src="photos.js"></script>
+    <script src="apps.js"></script>
+    <script src="camera.js"></script>
+    <script src="webcam.js"></script>
+    <script src="../shared/clipLink.js"></script>
+    <script src="../shared/clipPhoneState.js"></script>
+    <script src="../shared/deviceVitals.js"></script>
+    <script src="../shared/capabilityStatus.js"></script>
+    <!-- P5. Before renderer.js, which ticks the pairing screen against it. -->
+    <script src="../shared/pairingCode.js"></script>
+    <script src="../shared/pairSteps.js"></script>
+    <script src="pairCard.js"></script>
+    <script src="clipboard.js"></script>
+    <script src="../shared/activity.js"></script>
+    <script src="activity.js"></script>
+    <!-- Overview's Quick actions, Recent activity and footer strip. Loaded after shared/activity.js
+         because it calls `activityPage` and `activityWhen`, and after navModel.js for `SCREENS`. -->
+    <script src="../shared/securityCard.js"></script>
+    <script src="overview.js"></script>
+    <!-- The four controls a Settings pane is built out of. Before shell.js, which draws the rail. -->
+    <script src="settingsControls.js"></script>
+    <!-- UI polish plan M1: deep-link reveals honour Reduce Motion. Before shell.js and renderer.js. -->
+    <script src="../shared/reducedMotion.js"></script>
+    <script src="shell.js"></script>
+    <script src="../shared/shareReceiveCopy.js"></script>
+    <script src="shareReceive.js"></script>
+    <!-- Row 3 (B13): the on-screen-only timers renderer.js runs. -->
+    <script src="visibleTick.js"></script>
+    <script src="renderer.js"></script>
+  </body>
+</html>

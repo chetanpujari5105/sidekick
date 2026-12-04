@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- This module posts the mirrored notifications and reads incoming SMS. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.READ_SMS" />
+
+    <!--
+        Defect 28. Without this, Android 11+ package visibility hides almost every other app from
+        `getApplicationInfo`, so the notification and media-remote panes labelled rows with a raw
+        package name — `com.google.android.apps.messaging` where `Messages` belonged.
+
+        Matching the launcher intent rather than declaring `QUERY_ALL_PACKAGES`: the permission
+        would also work and is flagged by Play policy for anything that is not a launcher or a
+        security tool. An app with a launcher icon is exactly the set that posts notifications and
+        holds media sessions, so this is the right set and not a lesser one. See AppLabels.kt.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application>
+        <service
+            android:name=".notifications.NotificationMirrorService"
+            android:exported="false"
+            android:label="@string/notification_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!--
+          Not exported: its extra carries the user's clipboard text, and an exported receiver
+          accepting arbitrary text from any app on the device would be a way to write somebody's
+          clipboard from outside. The only sender is our own immutable PendingIntent.
+        -->
+        <receiver
+            android:name=".v2.ClipApplyReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".sms.SmsMirrorReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter android:priority="500">
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
